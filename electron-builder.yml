@@ -1,0 +1,56 @@
+appId: com.webyou.app
+productName: WebYou
+copyright: Copyright © 2026 WebYou
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: resources/templates
+    to: templates
+    filter:
+      - '**/*'
+  - from: resources/licenses
+    to: licenses
+    filter:
+      - '**/*'
+  - from: resources/php
+    to: php
+    filter:
+      - '**/*'
+asar: true
+compression: normal
+win:
+  target:
+    - target: zip
+      arch:
+        - x64
+  artifactName: ${productName}-${version}-win-${arch}.zip
+  requestedExecutionLevel: asInvoker
+  extraResources:
+    # The VC++ redistributable installer powers the "Install PHP" fallback.
+    - from: resources/php-support
+      to: php-support
+      filter:
+        - '**/*'
+  extraFiles:
+    - from: LICENSE
+      to: LICENSE.txt
+    - from: resources/README-portable.txt
+      to: README.txt
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: tar.gz
+      arch:
+        - x64
+  category: Development
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+  extraFiles:
+    - from: LICENSE
+      to: LICENSE.txt
