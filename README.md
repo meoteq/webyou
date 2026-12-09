@@ -12,6 +12,14 @@
 </p>
 
 <p align="center">
+  <img alt="Electron" src="https://img.shields.io/badge/-Electron-1a2530?style=flat-square&logo=electron&logoColor=9BCBFB">&nbsp;&nbsp;
+  <img alt="React" src="https://img.shields.io/badge/-React-1a2530?style=flat-square&logo=react&logoColor=9BCBFB">&nbsp;&nbsp;
+  <img alt="TypeScript" src="https://img.shields.io/badge/-TypeScript-1a2530?style=flat-square&logo=typescript&logoColor=9BCBFB">&nbsp;&nbsp;
+  <img alt="Vite" src="https://img.shields.io/badge/-Vite-1a2530?style=flat-square&logo=vite&logoColor=9BCBFB">&nbsp;&nbsp;
+  <img alt="PHP 8.4" src="https://img.shields.io/badge/-PHP%208.4-1a2530?style=flat-square&logo=php&logoColor=9BCBFB">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/workspace.png" alt="WebYou workspace: file tree, tag shelf, code editor and live preview" width="900">
 </p>
 
