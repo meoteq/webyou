@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.1.3-006494?style=for-the-badge&labelColor=1a2530">
-  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-006494?style=for-the-badge&labelColor=1a2530">
-  <img alt="License" src="https://img.shields.io/badge/license-GPLv3-006494?style=for-the-badge&labelColor=1a2530">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.1.3-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
+  <img alt="License" src="https://img.shields.io/badge/license-GPLv3-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="UI languages" src="https://img.shields.io/badge/UI-EN%20%7C%20RU-006494?style=for-the-badge&labelColor=1a2530">
 </p>
 
