@@ -5,10 +5,10 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-006494">
-  <img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-455a64">
-  <img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-3f51b5">
-  <img alt="Languages: English and Russian" src="https://img.shields.io/badge/UI-English%20%7C%20Русский-2e7d32">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.1.3-006494?style=for-the-badge&labelColor=1a2530">
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-006494?style=for-the-badge&labelColor=1a2530">
+  <img alt="License" src="https://img.shields.io/badge/license-GPLv3-006494?style=for-the-badge&labelColor=1a2530">
+  <img alt="UI languages" src="https://img.shields.io/badge/UI-EN%20%7C%20RU-006494?style=for-the-badge&labelColor=1a2530">
 </p>
 
 <p align="center">
