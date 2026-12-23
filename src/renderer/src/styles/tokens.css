@@ -134,7 +134,10 @@
   /* Emphasized styles: same size, heavier weight. Used sparingly. */
   --md-sys-typescale-emphasized-title-large-weight: 600;
   --md-sys-typescale-emphasized-title-medium-weight: 600;
+  --md-sys-typescale-emphasized-title-small-weight: 600;
   --md-sys-typescale-emphasized-label-large-weight: 600;
+  --md-sys-typescale-emphasized-label-medium-weight: 600;
+  --md-sys-typescale-emphasized-label-small-weight: 600;
   --md-sys-typescale-emphasized-headline-small-weight: 600;
 
   /* Expressive motion springs, using the published web cubic-bezier fallbacks.

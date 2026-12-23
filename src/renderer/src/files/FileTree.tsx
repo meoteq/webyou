@@ -1,4 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FileNode } from '@shared/types'
 import { errorKey } from '@shared/errors'
@@ -268,7 +277,7 @@ export function FileTree(): ReactNode {
             aria-selected={active}
             tabIndex={0}
             className={`tree-row${active ? ' is-active' : ''}`}
-            style={{ paddingLeft: `${8 + depth * 14}px` }}
+            style={{ '--tree-depth': depth } as CSSProperties}
             onClick={() => {
               if (isDirectory) toggleDirectory(node.path)
               else void openFile(node.path)

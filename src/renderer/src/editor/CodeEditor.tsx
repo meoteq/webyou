@@ -54,6 +54,7 @@ import { insertTag as insertTagAt, insertMarkup as insertMarkupAt } from '@share
 import type { EditorHandle } from './editor-handle'
 import type { GotoTarget, OpenTab } from '../state/AppContext'
 
+// Syntax emphasis is fixed code highlighting rather than a UI type role.
 const highlightStyle = HighlightStyle.define([
   { tag: t.keyword, color: 'var(--md-sys-color-tertiary)', fontWeight: '600' },
   { tag: [t.string, t.special(t.string)], color: 'var(--md-sys-color-primary)' },
@@ -74,7 +75,8 @@ const highlightStyle = HighlightStyle.define([
 const editorThemeSpec = {
   '&': {
     height: '100%',
-    fontSize: 'var(--editor-font-size, 14px)',
+    // The user chooses the editor size in Settings; this is its default.
+    fontSize: 'var(--editor-font-size, var(--md-sys-typescale-body-medium-size))',
     backgroundColor: 'transparent',
     color: 'var(--md-sys-color-on-surface)'
   },
@@ -85,17 +87,21 @@ const editorThemeSpec = {
     overflow: 'auto'
   },
   '.cm-content': {
-    padding: '14px 0 80px',
+    // The scroll tail keeps the last lines scrollable above the pane edge.
+    padding: 'var(--webyou-space-4) 0 var(--webyou-editor-scroll-tail)',
     caretColor: 'var(--md-sys-color-primary)'
   },
-  '.cm-line': { padding: '0 18px 0 14px' },
+  '.cm-line': { padding: '0 var(--webyou-space-5) 0 var(--webyou-space-4)' },
   '.cm-gutters': {
     backgroundColor: 'transparent',
     color: 'var(--md-sys-color-on-surface-variant)',
     border: 'none',
-    paddingLeft: '6px'
+    paddingLeft: 'var(--webyou-space-2)'
   },
-  '.cm-lineNumbers .cm-gutterElement': { padding: '0 6px 0 10px', minWidth: '34px' },
+  '.cm-lineNumbers .cm-gutterElement': {
+    padding: '0 var(--webyou-space-2) 0 var(--webyou-space-4)',
+    minWidth: '34px'
+  },
   '.cm-activeLineGutter': {
     backgroundColor: 'transparent',
     color: 'var(--md-sys-color-primary)'
@@ -121,7 +127,7 @@ const editorThemeSpec = {
     color: 'var(--md-sys-color-on-secondary-container)',
     border: 'none',
     borderRadius: 'var(--md-sys-shape-sm)',
-    padding: '0 6px'
+    padding: '0 var(--webyou-space-3)'
   },
   '.cm-panels': {
     backgroundColor: 'var(--md-sys-color-surface-container)',
@@ -129,10 +135,10 @@ const editorThemeSpec = {
     borderBottom: '1px solid var(--md-sys-color-outline-variant)'
   },
   '.cm-panel.cm-search': {
-    padding: '8px 12px',
+    padding: 'var(--webyou-space-3) var(--webyou-space-4)',
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '6px',
+    gap: 'var(--webyou-space-3)',
     alignItems: 'center'
   },
   '.cm-textfield': {
@@ -140,9 +146,12 @@ const editorThemeSpec = {
     color: 'var(--md-sys-color-on-surface)',
     border: '1px solid var(--md-sys-color-outline)',
     borderRadius: 'var(--md-sys-shape-sm)',
-    padding: '5px 8px',
+    padding: 'var(--webyou-space-2) var(--webyou-space-3)',
     fontFamily: 'var(--md-sys-typescale-plain)',
-    fontSize: '13px'
+    fontSize: 'var(--md-sys-typescale-body-medium-size)',
+    lineHeight: 'var(--md-sys-typescale-body-medium-line)',
+    fontWeight: 'var(--md-sys-typescale-body-medium-weight)',
+    letterSpacing: 'var(--md-sys-typescale-body-medium-tracking)'
   },
   '.cm-button': {
     backgroundColor: 'var(--md-sys-color-secondary-container)',
@@ -150,8 +159,12 @@ const editorThemeSpec = {
     color: 'var(--md-sys-color-on-secondary-container)',
     border: 'none',
     borderRadius: 'var(--md-sys-shape-sm)',
-    padding: '5px 10px',
-    fontFamily: 'var(--md-sys-typescale-plain)'
+    padding: 'var(--webyou-space-2) var(--webyou-space-4)',
+    fontFamily: 'var(--md-sys-typescale-plain)',
+    fontSize: 'var(--md-sys-typescale-label-large-size)',
+    lineHeight: 'var(--md-sys-typescale-label-large-line)',
+    fontWeight: 'var(--md-sys-typescale-emphasized-label-large-weight)',
+    letterSpacing: 'var(--md-sys-typescale-label-large-tracking)'
   },
   // Opaque container roles keep every syntax color above 4.5:1; translucent
   // mixes darkened the editor background enough to drop tokens below AA.
@@ -185,8 +198,11 @@ const editorThemeSpec = {
   },
   '.cm-diagnostic': {
     fontFamily: 'var(--md-sys-typescale-plain)',
-    fontSize: '12px',
-    padding: '6px 10px'
+    fontSize: 'var(--md-sys-typescale-body-small-size)',
+    lineHeight: 'var(--md-sys-typescale-body-small-line)',
+    fontWeight: 'var(--md-sys-typescale-body-small-weight)',
+    letterSpacing: 'var(--md-sys-typescale-body-small-tracking)',
+    padding: 'var(--webyou-space-3) var(--webyou-space-4)'
   },
   '.cm-diagnostic-error': {
     borderLeft: '3px solid var(--md-sys-color-error)'

@@ -237,6 +237,13 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   `tokens.css`; the same generator writes preview swatches, app success/warning
   roles, and `src/shared/theme.ts` window colors. After changing the source
   color, regenerate and check contrast. Do not edit generated files by hand.
+- UI typography in `app.css` uses complete M3 role tokens (size, line,
+  weight, tracking); emphasized weights are generated alongside the base
+  roles. Spacing uses the app-level `--webyou-space-*` scale (2–48 px);
+  component heights and hit targets keep their own M3 geometry. Unit tests
+  enforce these rules.
+- The code editor keeps the user-selected `settings.fontSize` and
+  syntax-highlight weights as deliberate exceptions to the UI token rules.
 - Material Symbols icons use a single `viewBox` and `fill="currentColor"`.
 - The CodeMirror selection theme must match the base `.cm-selectionLayer`
   structure; otherwise light text becomes unreadable on the light-lavender
