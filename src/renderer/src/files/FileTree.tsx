@@ -6,6 +6,7 @@ import { basenameText, extnameText } from '@shared/path-text'
 import { isValidEntryName } from '@shared/names'
 import { Icon, type IconName } from '../components/Icon'
 import { IconButton, Button } from '../components/Button'
+import { TextField } from '../components/Field'
 import { ContextMenu, type MenuItemSpec } from '../components/Menu'
 import { ConfirmDialog, Dialog } from '../components/Dialog'
 import { EmptyState } from '../components/Feedback'
@@ -467,11 +468,13 @@ function NameDialog({
   const { t } = useTranslation()
   const formId = useId()
   const [value, setValue] = useState(initialValue)
+  const [touched, setTouched] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (!open) return
     setValue(initialValue)
+    setTouched(false)
     // Only reset when the dialog is opened, not while the person types.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -497,6 +500,29 @@ function NameDialog({
 
   const trimmed = value.trim()
   const valid = isValidEntryName(trimmed)
+  const localError = !touched
+    ? null
+    : trimmed.length === 0
+      ? t('dialog.nameRequired')
+      : valid
+        ? null
+        : t('dialog.nameInvalid')
+  const fieldError = error ? t(error.key, error.options) : localError
+  const baseHint =
+    kind === 'file'
+      ? t('dialog.newFile.hint')
+      : kind === 'directory'
+        ? t('dialog.newFolder.hint')
+        : t('dialog.createProject.nameHint')
+  const hint =
+    trimmed !== value && trimmed.length > 0 ? (
+      <>
+        <span>{baseHint}</span>
+        <span>{t('dialog.trimHint')}</span>
+      </>
+    ) : (
+      baseHint
+    )
 
   const title =
     kind === 'file'
@@ -529,38 +555,25 @@ function NameDialog({
           if (valid && !busy) onSubmit(trimmed)
         }}
       >
-        <label className="md-field">
-          <span className="md-field__label">
-            {kind === 'rename' ? t('dialog.rename.label') : t('dialog.newFile.name')}
-          </span>
-          <input
-            className="md-field__input"
-            value={value}
-            ref={inputRef}
-            autoFocus
-            data-autofocus
-            spellCheck={false}
-            placeholder={
-              kind === 'file'
-                ? t('dialog.newFile.namePlaceholder')
-                : kind === 'directory'
-                  ? t('dialog.newFolder.namePlaceholder')
-                  : ''
-            }
-            onChange={(event) => setValue(event.target.value)}
-          />
-        </label>
-        <p className="md-field__hint">
-          {kind === 'file'
-            ? t('dialog.newFile.hint')
-            : kind === 'directory'
-              ? t('dialog.newFolder.hint')
-              : t('dialog.createProject.nameHint')}
-        </p>
-        {trimmed !== value && trimmed.length > 0 ? (
-          <p className="md-field__hint">{t('dialog.trimHint')}</p>
-        ) : null}
-        {error ? <p className="md-field__error">{t(error.key, error.options)}</p> : null}
+        <TextField
+          label={kind === 'rename' ? t('dialog.rename.label') : t('dialog.newFile.name')}
+          value={value}
+          onChange={setValue}
+          onBlur={() => setTouched(true)}
+          inputRef={inputRef}
+          autoFocus
+          data-autofocus
+          spellCheck={false}
+          placeholder={
+            kind === 'file'
+              ? t('dialog.newFile.namePlaceholder')
+              : kind === 'directory'
+                ? t('dialog.newFolder.namePlaceholder')
+                : undefined
+          }
+          hint={hint}
+          error={fieldError}
+        />
       </form>
     </Dialog>
   )

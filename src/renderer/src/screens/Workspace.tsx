@@ -191,6 +191,19 @@ export function Workspace(): ReactNode {
       ? `127.0.0.1:${server.port}`
       : null
   const serverTitle = serverDetail ? `${serverLabel} · ${serverDetail}` : serverLabel
+  const statusContent = (
+    <>
+      {server.state === 'starting' ? (
+        <Spinner size={14} />
+      ) : (
+        <span className="status-chip__dot" />
+      )}
+      <span>{serverLabel}</span>
+      {server.state === 'running' && server.port ? (
+        <span className="status-chip__port">{server.port}</span>
+      ) : null}
+    </>
+  )
 
   return (
     <div className="workspace">
@@ -214,28 +227,26 @@ export function Workspace(): ReactNode {
         </div>
 
         <div className="app-bar__status">
-          <button
-            type="button"
-            className={`status-chip is-${serverTone}`}
-            title={serverTitle}
-            onClick={() => {
-              if (server.state !== 'running') {
-                void retryServer()
-              } else if (!server.phpAvailable) {
-                showToast('workspace.phpUnavailable')
-              }
-            }}
-          >
-            {server.state === 'starting' ? (
-              <Spinner size={14} />
-            ) : (
-              <span className="status-chip__dot" />
-            )}
-            <span>{serverLabel}</span>
-            {server.state === 'running' && server.port ? (
-              <span className="status-chip__port">{server.port}</span>
-            ) : null}
-          </button>
+          {server.state === 'running' && server.phpAvailable ? (
+            <span className={`status-chip is-${serverTone}`} title={serverTitle} role="status">
+              {statusContent}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={`status-chip is-${serverTone}`}
+              title={serverTitle}
+              onClick={() => {
+                if (server.state !== 'running') {
+                  void retryServer()
+                } else {
+                  showToast('workspace.phpUnavailable')
+                }
+              }}
+            >
+              {statusContent}
+            </button>
+          )}
         </div>
 
         <div className="app-bar__actions">

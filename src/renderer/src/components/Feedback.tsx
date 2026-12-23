@@ -6,17 +6,40 @@ interface SnackbarProps {
   message: string
   kind?: 'info' | 'success' | 'error'
   onDismiss: () => void
+  closing?: boolean
+  onExited?: () => void
 }
 
-export function Snackbar({ message, kind = 'info', onDismiss }: SnackbarProps): ReactNode {
+export function Snackbar({
+  message,
+  kind = 'info',
+  onDismiss,
+  closing = false,
+  onExited
+}: SnackbarProps): ReactNode {
   const { t } = useTranslation()
   useEffect(() => {
+    if (closing) return
     const timer = window.setTimeout(onDismiss, kind === 'error' ? 6000 : 3800)
     return () => window.clearTimeout(timer)
-  }, [message, kind, onDismiss])
+  }, [message, kind, onDismiss, closing])
 
   return (
-    <div className={`md-snackbar md-snackbar--${kind}`} role="status" aria-live="polite">
+    <div
+      className={`md-snackbar md-snackbar--${kind}${closing ? ' is-closing' : ''}`}
+      role="status"
+      aria-live="polite"
+      aria-hidden={closing || undefined}
+      onAnimationEnd={(event) => {
+        if (
+          closing &&
+          event.target === event.currentTarget &&
+          (event.animationName === 'snackbar-move-out' || event.animationName === 'fade-out')
+        ) {
+          onExited?.()
+        }
+      }}
+    >
       <Icon name={kind === 'error' ? 'alert' : kind === 'success' ? 'check' : 'info'} size={20} />
       <span>{message}</span>
       <button
@@ -31,8 +54,21 @@ export function Snackbar({ message, kind = 'info', onDismiss }: SnackbarProps): 
   )
 }
 
-export function Spinner({ size = 20 }: { size?: number }): ReactNode {
-  return <span className="md-spinner" style={{ width: size, height: size }} aria-hidden="true" />
+export function Spinner({ size = 20, label }: { size?: number; label?: string }): ReactNode {
+  const { t } = useTranslation()
+  return (
+    <span
+      className="md-spinner"
+      style={{ width: size, height: size }}
+      role="progressbar"
+      aria-label={label ?? t('loading')}
+    >
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle className="md-spinner__track" cx="24" cy="24" r="20" />
+        <circle className="md-spinner__arc" cx="24" cy="24" r="20" />
+      </svg>
+    </span>
+  )
 }
 
 interface EmptyStateProps {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Brand } from './components/Brand'
 import { Dialog } from './components/Dialog'
@@ -8,7 +8,7 @@ import { StartScreen } from './screens/StartScreen'
 import { Workspace } from './screens/Workspace'
 import { CreateProjectDialog } from './screens/CreateProjectDialog'
 import { SettingsDialog } from './screens/SettingsDialog'
-import { useApp } from './state/AppContext'
+import { useApp, type FileConflict, type SaveFailure } from './state/AppContext'
 
 function Splash(): ReactNode {
   return (
@@ -32,12 +32,38 @@ export function MissingApi(): ReactNode {
 function ToastHost(): ReactNode {
   const { t } = useTranslation()
   const { toast, dismissToast } = useApp()
-  if (!toast) return null
+  const [shown, setShown] = useState(toast)
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    if (toast) {
+      setShown(toast)
+      setClosing(false)
+    } else if (shown) {
+      setClosing(true)
+    }
+  }, [toast, shown])
+
+  useEffect(() => {
+    if (!closing) return
+    const timer = window.setTimeout(() => {
+      setShown(null)
+      setClosing(false)
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [closing])
+
+  if (!shown) return null
   return (
     <Snackbar
-      message={t(toast.key, toast.options)}
-      kind={toast.kind}
+      message={t(shown.key, shown.options)}
+      kind={shown.kind}
+      closing={closing}
       onDismiss={dismissToast}
+      onExited={() => {
+        setShown(null)
+        setClosing(false)
+      }}
     />
   )
 }
@@ -49,12 +75,16 @@ function ToastHost(): ReactNode {
 function ConflictDialog(): ReactNode {
   const { t } = useTranslation()
   const { conflict, conflictCount, resolveConflict } = useApp()
-  if (!conflict) return null
+  const lastShown = useRef<{ conflict: FileConflict; count: number } | null>(null)
+  if (conflict) lastShown.current = { conflict, count: conflictCount }
+  const shown = conflict ? { conflict, count: conflictCount } : lastShown.current
+  if (!shown) return null
+  const item = shown.conflict
   return (
     <Dialog
-      open
+      open={conflict !== null}
       title={t('dialog.conflict.title')}
-      description={conflict.relative}
+      description={item.relative}
       onClose={() => undefined}
       dismissible={false}
       actions={
@@ -78,11 +108,11 @@ function ConflictDialog(): ReactNode {
       }
     >
       <p className="md-dialog__message">
-        {t('dialog.conflict.message', { name: conflict.name })}
+        {t('dialog.conflict.message', { name: item.name })}
       </p>
-      {conflictCount > 1 ? (
+      {shown.count > 1 ? (
         <p className="md-body-small dialog-queue-note">
-          {t('dialog.conflict.queue', { count: conflictCount - 1 })}
+          {t('dialog.conflict.queue', { count: shown.count - 1 })}
         </p>
       ) : null}
     </Dialog>
@@ -96,12 +126,15 @@ function ConflictDialog(): ReactNode {
 function SaveFailureDialog(): ReactNode {
   const { t } = useTranslation()
   const { saveFailure, dismissSaveFailure, discardAndClose } = useApp()
-  if (!saveFailure) return null
+  const lastShown = useRef<SaveFailure | null>(null)
+  if (saveFailure) lastShown.current = saveFailure
+  const shown = saveFailure ?? lastShown.current
+  if (!shown) return null
   return (
     <Dialog
-      open
+      open={saveFailure !== null}
       title={t('dialog.saveFailed.title')}
-      description={t('dialog.saveFailed.message', { count: saveFailure.files.length })}
+      description={t('dialog.saveFailed.message', { count: shown.files.length })}
       onClose={dismissSaveFailure}
       actions={
         <>
@@ -120,7 +153,7 @@ function SaveFailureDialog(): ReactNode {
       }
     >
       <ul className="save-failure-list">
-        {saveFailure.files.map((file) => (
+        {shown.files.map((file) => (
           <li key={file.path}>
             <span className="save-failure-list__name">{file.relative}</span>
             <span className="save-failure-list__reason">{t(file.reason)}</span>

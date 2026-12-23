@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Icon'
+import { useExitPresence } from '../lib/useExitPresence'
 
 export interface MenuItemSpec {
   id: string
@@ -56,6 +57,11 @@ export function ContextMenu({
   const itemsRef = useRef(items)
   itemsRef.current = items
   const restoreRef = useRef<HTMLElement | null>(null)
+  const { mounted, closing, finish } = useExitPresence(open)
+  const contentRef = useRef({ x, y, items, label, className })
+  if (open) contentRef.current = { x, y, items, label, className }
+  const view = open ? { x, y, items, label, className } : contentRef.current
+  const positionRef = useRef({ left: x, top: y })
 
   const closeAndRestore = useCallback((): void => {
     const target = restoreRef.current
@@ -71,9 +77,12 @@ export function ContextMenu({
     const rect = menu.getBoundingClientRect()
     const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))
     const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))
+    positionRef.current = { left, top }
     menu.style.left = `${left}px`
     menu.style.top = `${top}px`
     menu.style.transformOrigin = `${left < x ? 'right' : 'left'} ${top < y ? 'bottom' : 'top'}`
+    // A menu clamped upward grows from its bottom edge and enters from below.
+    menu.style.setProperty('--menu-enter-y', top < y ? '4px' : '-4px')
   }, [open, x, y, items.length])
 
   // M3 menus focus their first item on open and return focus on close.
@@ -141,33 +150,49 @@ export function ContextMenu({
     }
   }
 
-  if (!open) return null
+  if (!mounted) return null
 
   return createPortal(
     <div
-      className="md-menu-scrim"
+      className={`md-menu-scrim${closing ? ' is-closing' : ''}`}
+      aria-hidden={closing || undefined}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) closeAndRestore()
+        if (!closing && event.target === event.currentTarget) closeAndRestore()
       }}
       onContextMenu={(event) => {
         event.preventDefault()
-        closeAndRestore()
+        if (!closing) closeAndRestore()
       }}
     >
       <div
         ref={menuRef}
         role="menu"
-        aria-label={label}
-        className={`md-menu${className ? ` ${className}` : ''}`}
-        style={{ left: x, top: y }}
+        aria-label={view.label}
+        className={`md-menu${view.className ? ` ${view.className}` : ''}${
+          closing ? ' is-closing' : ''
+        }`}
+        style={
+          closing
+            ? { left: positionRef.current.left, top: positionRef.current.top }
+            : { left: view.x, top: view.y }
+        }
         onMouseDown={(event) => event.stopPropagation()}
         onContextMenu={(event) => {
           event.preventDefault()
           event.stopPropagation()
         }}
         onKeyDown={onMenuKeyDown}
+        onAnimationEnd={(event) => {
+          if (
+            closing &&
+            event.target === event.currentTarget &&
+            (event.animationName === 'menu-move-out' || event.animationName === 'fade-out')
+          ) {
+            finish()
+          }
+        }}
       >
-        {items.map((item, index) => (
+        {view.items.map((item, index) => (
           <Fragment key={item.id}>
             {item.separatorBefore ? <div className="md-menu__divider" role="separator" /> : null}
             <button

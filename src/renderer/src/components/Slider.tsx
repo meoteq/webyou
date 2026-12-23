@@ -1,0 +1,86 @@
+import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+
+interface SliderProps {
+  min: number
+  max: number
+  step?: number
+  value: number
+  onChange: (value: number) => void
+  label: string
+  valueText?: string
+  className?: string
+}
+
+/**
+ * Material 3 Expressive standard slider (XS):
+ * 16dp track, 4×44dp handle, 6dp gap around the handle, 4dp end stop.
+ * The native range input stays on top for pointer, keyboard, and AT support.
+ */
+export function Slider({
+  min,
+  max,
+  step = 1,
+  value,
+  onChange,
+  label,
+  valueText,
+  className
+}: SliderProps): ReactNode {
+  const spaceHeld = useRef(false)
+  const fraction = max === min ? 0 : Math.min(1, Math.max(0, (value - min) / (max - min)))
+  const style = { '--md-slider-fraction': fraction } as CSSProperties
+
+  const commit = (next: number): void => {
+    onChange(Math.min(max, Math.max(min, next)))
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === ' ') {
+      spaceHeld.current = true
+      event.preventDefault()
+      return
+    }
+    if (!spaceHeld.current) return
+    const direction =
+      event.key === 'ArrowRight' || event.key === 'ArrowUp'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowDown'
+          ? -1
+          : 0
+    if (direction === 0) return
+    event.preventDefault()
+    const largeStep = Math.max(step, Math.round((max - min) / 10 / step) * step)
+    commit(value + direction * largeStep)
+  }
+
+  return (
+    <div className={`md-slider${className ? ` ${className}` : ''}`} style={style}>
+      <input
+        type="range"
+        className="md-slider__input"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        aria-valuetext={valueText}
+        onChange={(event) => commit(Number(event.target.value))}
+        onKeyDown={onKeyDown}
+        onKeyUp={(event) => {
+          if (event.key === ' ') spaceHeld.current = false
+        }}
+        onBlur={() => {
+          spaceHeld.current = false
+        }}
+      />
+      <div className="md-slider__track" aria-hidden="true">
+        <span className="md-slider__active" />
+        <span className="md-slider__inactive">
+          <span className="md-slider__stop" />
+        </span>
+      </div>
+      <span className="md-slider__handle" aria-hidden="true" />
+      <span className="md-slider__focus-ring" aria-hidden="true" />
+    </div>
+  )
+}

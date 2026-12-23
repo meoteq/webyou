@@ -36,6 +36,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: IconName
   label: string
   selected?: boolean
+  selectedIndicator?: boolean
   variant?: 'standard' | 'filled' | 'tonal'
   dense?: boolean
   tooltipSide?: 'top' | 'bottom' | 'left' | 'right'
@@ -44,7 +45,8 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function IconButton({
   icon,
   label,
-  selected = false,
+  selected,
+  selectedIndicator = false,
   variant = 'standard',
   dense = false,
   tooltipSide = 'bottom',
@@ -52,19 +54,28 @@ export function IconButton({
   type = 'button',
   ...rest
 }: IconButtonProps) {
+  const { 'aria-pressed': ariaPressed, ...buttonProps } = rest
+  const hasPressedProp = ariaPressed !== undefined
+  const toggle = selected !== undefined || hasPressedProp
+  const pressed = hasPressedProp ? ariaPressed : selected
   return (
     <button
       type={type}
       aria-label={label}
-      aria-pressed={rest['aria-pressed'] ?? (selected || undefined)}
+      aria-pressed={toggle ? pressed : undefined}
       data-tooltip={label}
       data-tooltip-side={tooltipSide}
       className={`md-icon-button md-icon-button--${variant}${dense ? ' md-icon-button--dense' : ''}${
-        selected ? ' is-selected' : ''
+        selected === true ? ' is-selected' : ''
       }${className ? ` ${className}` : ''}`}
-      {...rest}
+      {...buttonProps}
     >
       <Icon name={icon} size={dense ? 20 : 24} />
+      {selected === true && selectedIndicator ? (
+        <span className="md-icon-button__check" aria-hidden="true">
+          <Icon name="check" size={12} />
+        </span>
+      ) : null}
     </button>
   )
 }
@@ -83,7 +94,7 @@ export function FilterChip({ selected = false, icon, children, className, ...res
       className={`md-chip${selected ? ' is-selected' : ''}${className ? ` ${className}` : ''}`}
       {...rest}
     >
-      {selected ? <Icon name="check" size={16} /> : icon ? <Icon name={icon} size={16} /> : null}
+      {selected ? <Icon name="check" size={18} /> : icon ? <Icon name={icon} size={18} /> : null}
       <span>{children}</span>
     </button>
   )

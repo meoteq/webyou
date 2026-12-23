@@ -48,7 +48,7 @@ import { php } from '@codemirror/lang-php'
 import { json } from '@codemirror/lang-json'
 import { tags as t } from '@lezer/highlight'
 import type { Extension } from '@codemirror/state'
-import type { Problem, Settings } from '@shared/types'
+import type { Problem, Settings, ThemePreference } from '@shared/types'
 import { extnameText } from '@shared/path-text'
 import { insertTag as insertTagAt, insertMarkup as insertMarkupAt } from '@shared/tag-insert'
 import type { EditorHandle } from './editor-handle'
@@ -71,128 +71,166 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.invalid, color: 'var(--md-sys-color-error)' }
 ])
 
-const editorTheme = EditorView.theme(
-  {
-    '&': {
-      height: '100%',
-      fontSize: 'var(--editor-font-size, 14px)',
-      backgroundColor: 'transparent',
-      color: 'var(--md-sys-color-on-surface)'
-    },
-    '&.cm-focused': { outline: 'none' },
-    '.cm-scroller': {
-      fontFamily: 'var(--md-sys-typescale-code)',
-      lineHeight: '1.7',
-      overflow: 'auto'
-    },
-    '.cm-content': {
-      padding: '14px 0 80px',
-      caretColor: 'var(--md-sys-color-primary)'
-    },
-    '.cm-line': { padding: '0 18px 0 14px' },
-    '.cm-gutters': {
-      backgroundColor: 'transparent',
-      color: 'var(--md-sys-color-on-surface-variant)',
-      border: 'none',
-      paddingLeft: '6px'
-    },
-    '.cm-lineNumbers .cm-gutterElement': { padding: '0 6px 0 10px', minWidth: '34px' },
-    '.cm-activeLineGutter': {
-      backgroundColor: 'transparent',
-      color: 'var(--md-sys-color-primary)'
-    },
-    '.cm-activeLine': {
-      backgroundColor: 'color-mix(in srgb, var(--md-sys-color-primary) 6%, transparent)'
-    },
-    // drawSelection() paints an overlay layer whose focused selector is more
-    // specific than a plain `.cm-selectionBackground` rule. Match its structure,
-    // otherwise CodeMirror's base theme leaves the light #d7d4f0 rectangle in
-    // the dark theme and light text disappears on it.
-    '.cm-selectionLayer .cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, ::selection': {
-      backgroundColor: 'color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent)'
-    },
-    '.cm-cursor, .cm-dropCursor': {
-      borderLeftColor: 'var(--md-sys-color-primary)',
-      borderLeftWidth: '2px'
-    },
-    '.cm-foldPlaceholder': {
-      backgroundColor: 'var(--md-sys-color-secondary-container)',
-      color: 'var(--md-sys-color-on-secondary-container)',
-      border: 'none',
-      borderRadius: '6px',
-      padding: '0 6px'
-    },
-    '.cm-panels': {
-      backgroundColor: 'var(--md-sys-color-surface-container)',
-      color: 'var(--md-sys-color-on-surface)',
-      borderBottom: '1px solid var(--md-sys-color-outline-variant)'
-    },
-    '.cm-panel.cm-search': {
-      padding: '8px 12px',
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: '6px',
-      alignItems: 'center'
-    },
-    '.cm-textfield': {
-      backgroundColor: 'var(--md-sys-color-surface-container-lowest)',
-      color: 'var(--md-sys-color-on-surface)',
-      border: '1px solid var(--md-sys-color-outline)',
-      borderRadius: '8px',
-      padding: '5px 8px',
-      fontFamily: 'var(--md-sys-typescale-plain)',
-      fontSize: '13px'
-    },
-    '.cm-button': {
-      backgroundColor: 'var(--md-sys-color-secondary-container)',
-      backgroundImage: 'none',
-      color: 'var(--md-sys-color-on-secondary-container)',
-      border: 'none',
-      borderRadius: '8px',
-      padding: '5px 10px',
-      fontFamily: 'var(--md-sys-typescale-plain)'
-    },
-    '.cm-searchMatch': {
-      backgroundColor: 'color-mix(in srgb, var(--md-sys-color-tertiary) 32%, transparent)'
-    },
-    '.cm-searchMatch.cm-searchMatch-selected': {
-      backgroundColor: 'color-mix(in srgb, var(--md-sys-color-tertiary) 55%, transparent)'
-    },
-    '.cm-tooltip': {
-      backgroundColor: 'var(--md-sys-color-surface-container-high)',
-      color: 'var(--md-sys-color-on-surface)',
-      border: '1px solid var(--md-sys-color-outline-variant)',
-      borderRadius: '12px',
-      boxShadow: 'var(--md-sys-elevation-2)',
-      overflow: 'hidden'
-    },
-    '.cm-tooltip-autocomplete ul li[aria-selected]': {
-      backgroundColor: 'var(--md-sys-color-secondary-container)',
-      color: 'var(--md-sys-color-on-secondary-container)'
-    },
-    '.cm-diagnostic': {
-      fontFamily: 'var(--md-sys-typescale-plain)',
-      fontSize: '12px',
-      padding: '6px 10px'
-    },
-    '.cm-diagnostic-error': {
-      borderLeft: '3px solid var(--md-sys-color-error)'
-    },
-    '.cm-diagnostic-warning': {
-      borderLeft: '3px solid var(--md-sys-color-tertiary)'
-    },
-    '.cm-lintRange-error': {
-      backgroundImage:
-        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 1.5 1 3 2.5 4.5 1 6 2.5' fill='none' stroke='%23ba1a1a' stroke-width='1'/%3E%3C/svg%3E\")"
-    },
-    '.cm-lintRange-warning': {
-      backgroundImage:
-        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 1.5 1 3 2.5 4.5 1 6 2.5' fill='none' stroke='%23585a8b' stroke-width='1'/%3E%3C/svg%3E\")"
-    },
-    '.cm-gutter-lint': { width: '14px' }
+const editorThemeSpec = {
+  '&': {
+    height: '100%',
+    fontSize: 'var(--editor-font-size, 14px)',
+    backgroundColor: 'transparent',
+    color: 'var(--md-sys-color-on-surface)'
   },
-  { dark: false }
-)
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': {
+    fontFamily: 'var(--md-sys-typescale-code)',
+    lineHeight: '1.7',
+    overflow: 'auto'
+  },
+  '.cm-content': {
+    padding: '14px 0 80px',
+    caretColor: 'var(--md-sys-color-primary)'
+  },
+  '.cm-line': { padding: '0 18px 0 14px' },
+  '.cm-gutters': {
+    backgroundColor: 'transparent',
+    color: 'var(--md-sys-color-on-surface-variant)',
+    border: 'none',
+    paddingLeft: '6px'
+  },
+  '.cm-lineNumbers .cm-gutterElement': { padding: '0 6px 0 10px', minWidth: '34px' },
+  '.cm-activeLineGutter': {
+    backgroundColor: 'transparent',
+    color: 'var(--md-sys-color-primary)'
+  },
+  '.cm-activeLine': {
+    backgroundColor:
+      'color-mix(in srgb, var(--md-sys-color-primary) calc(var(--webyou-state-active-line) * 100%), transparent)'
+  },
+  // drawSelection() paints an overlay layer whose focused selector is more
+  // specific than a plain `.cm-selectionBackground` rule. Match its structure,
+  // otherwise CodeMirror's base theme leaves a light rectangle in the dark
+  // theme and light text disappears on it.
+  '.cm-selectionLayer .cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, ::selection': {
+    backgroundColor:
+      'color-mix(in srgb, var(--md-sys-color-primary) calc(var(--webyou-state-selection) * 100%), transparent)'
+  },
+  '.cm-cursor, .cm-dropCursor': {
+    borderLeftColor: 'var(--md-sys-color-primary)',
+    borderLeftWidth: '2px'
+  },
+  '.cm-foldPlaceholder': {
+    backgroundColor: 'var(--md-sys-color-secondary-container)',
+    color: 'var(--md-sys-color-on-secondary-container)',
+    border: 'none',
+    borderRadius: 'var(--md-sys-shape-sm)',
+    padding: '0 6px'
+  },
+  '.cm-panels': {
+    backgroundColor: 'var(--md-sys-color-surface-container)',
+    color: 'var(--md-sys-color-on-surface)',
+    borderBottom: '1px solid var(--md-sys-color-outline-variant)'
+  },
+  '.cm-panel.cm-search': {
+    padding: '8px 12px',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '6px',
+    alignItems: 'center'
+  },
+  '.cm-textfield': {
+    backgroundColor: 'var(--md-sys-color-surface-container-lowest)',
+    color: 'var(--md-sys-color-on-surface)',
+    border: '1px solid var(--md-sys-color-outline)',
+    borderRadius: 'var(--md-sys-shape-sm)',
+    padding: '5px 8px',
+    fontFamily: 'var(--md-sys-typescale-plain)',
+    fontSize: '13px'
+  },
+  '.cm-button': {
+    backgroundColor: 'var(--md-sys-color-secondary-container)',
+    backgroundImage: 'none',
+    color: 'var(--md-sys-color-on-secondary-container)',
+    border: 'none',
+    borderRadius: 'var(--md-sys-shape-sm)',
+    padding: '5px 10px',
+    fontFamily: 'var(--md-sys-typescale-plain)'
+  },
+  // Opaque container roles keep every syntax color above 4.5:1; translucent
+  // mixes darkened the editor background enough to drop tokens below AA.
+  '.cm-searchMatch': {
+    backgroundColor: 'var(--md-sys-color-secondary-container)',
+    outline: '1px solid var(--md-sys-color-primary)'
+  },
+  '.cm-searchMatch.cm-searchMatch-selected': {
+    backgroundColor: 'var(--md-sys-color-primary-container)',
+    outline: '2px solid var(--md-sys-color-primary)'
+  },
+  '.cm-selectionMatch': {
+    backgroundColor: 'var(--md-sys-color-tertiary-container)',
+    outline: '1px solid var(--md-sys-color-primary)'
+  },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--md-sys-color-surface-container-high)',
+    color: 'var(--md-sys-color-on-surface)',
+    border: '1px solid var(--md-sys-color-outline-variant)',
+    borderRadius: 'var(--md-sys-shape-md)',
+    boxShadow: 'var(--md-sys-elevation-2)',
+    overflow: 'hidden'
+  },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--md-sys-color-secondary-container)',
+    color: 'var(--md-sys-color-on-secondary-container)'
+  },
+  '.cm-panel.cm-panel-lint ul [aria-selected]': {
+    backgroundColor: 'var(--md-sys-color-secondary-container)',
+    color: 'var(--md-sys-color-on-secondary-container)'
+  },
+  '.cm-diagnostic': {
+    fontFamily: 'var(--md-sys-typescale-plain)',
+    fontSize: '12px',
+    padding: '6px 10px'
+  },
+  '.cm-diagnostic-error': {
+    borderLeft: '3px solid var(--md-sys-color-error)'
+  },
+  '.cm-diagnostic-warning': {
+    borderLeft: '3px solid var(--webyou-color-warning)'
+  },
+  // Use text-decoration so the underline follows the active theme tokens. An
+  // SVG data URL cannot read CSS variables and would stay light in dark mode.
+  '.cm-lintRange': {
+    backgroundImage: 'none',
+    paddingBottom: '0',
+    textDecorationSkipInk: 'none'
+  },
+  '.cm-lintRange-error': {
+    textDecoration: 'underline wavy var(--md-sys-color-error)',
+    textUnderlineOffset: '2px'
+  },
+  '.cm-lintRange-warning': {
+    textDecoration: 'underline wavy var(--webyou-color-warning)',
+    textUnderlineOffset: '2px'
+  },
+  '.cm-lintRange-active': {
+    backgroundColor:
+      'color-mix(in srgb, var(--md-sys-color-tertiary) 16%, transparent)'
+  },
+  '.cm-lintPoint:after': {
+    borderBottomColor: 'var(--md-sys-color-error)'
+  },
+  '.cm-lintPoint-warning:after': {
+    borderBottomColor: 'var(--webyou-color-warning)'
+  },
+  '.cm-gutter-lint': { width: '14px' }
+}
+
+const lightEditorTheme = EditorView.theme(editorThemeSpec, { dark: false })
+const darkEditorTheme = EditorView.theme(editorThemeSpec, { dark: true })
+
+function editorThemeFor(theme: ThemePreference): Extension {
+  const dark =
+    theme === 'dark' ||
+    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  return dark ? darkEditorTheme : lightEditorTheme
+}
 
 function languageFor(name: string): Extension {
   switch (extnameText(name)) {
@@ -232,6 +270,7 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
   const hostRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<EditorView | null>(null)
   const wrapCompartment = useRef(new Compartment()).current
+  const themeCompartment = useRef(new Compartment()).current
   const onChangeRef = useRef(onChange)
   const onSaveRef = useRef(onSave)
   const onCursorRef = useRef(onCursor)
@@ -279,7 +318,7 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
     search({ top: true }),
     lintGutter(),
     syntaxHighlighting(highlightStyle),
-    editorTheme,
+    themeCompartment.of(editorThemeFor(settings.theme)),
     languageFor(name),
     wrapCompartment.of(settings.wordWrap ? EditorView.lineWrapping : []),
     keymap.of([
@@ -433,6 +472,21 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
       )
     })
   }, [settings.wordWrap, wrapCompartment])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    const applyTheme = (): void => {
+      view.dispatch({
+        effects: themeCompartment.reconfigure(editorThemeFor(settings.theme))
+      })
+    }
+    applyTheme()
+    if (settings.theme !== 'system') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    media.addEventListener('change', applyTheme)
+    return () => media.removeEventListener('change', applyTheme)
+  }, [settings.theme, themeCompartment])
 
   useEffect(() => {
     const view = viewRef.current

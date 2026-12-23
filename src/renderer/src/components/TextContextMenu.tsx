@@ -136,28 +136,28 @@ export function TextContextMenu(): ReactNode {
     }
   }, [])
 
-  if (!menu) return null
-
   const mac = isMacPlatform(navigator.userAgent)
-  const items: MenuItemSpec[] = textMenuItems(menu.state, mac).map((item) => ({
-    id: item.id,
-    label: t(`textMenu.${item.id}`),
-    icon: ICONS[item.id],
-    disabled: item.disabled,
-    separatorBefore: item.separatorBefore,
-    shortcut: item.shortcut,
-    keyShortcut: item.keyShortcut
-  }))
+  const items: MenuItemSpec[] = menu
+    ? textMenuItems(menu.state, mac).map((item) => ({
+        id: item.id,
+        label: t(`textMenu.${item.id}`),
+        icon: ICONS[item.id],
+        disabled: item.disabled,
+        separatorBefore: item.separatorBefore,
+        shortcut: item.shortcut,
+        keyShortcut: item.keyShortcut
+      }))
+    : []
 
   return (
     <ContextMenu
-      open
-      x={menu.x}
-      y={menu.y}
+      open={menu !== null}
+      x={menu?.x ?? 0}
+      y={menu?.y ?? 0}
       items={items}
-      label={t('textMenu.label')}
+      label={menu ? t('textMenu.label') : undefined}
       className="md-menu--text"
-      restoreFocus={menu.target}
+      restoreFocus={menu?.target}
       onClose={() => setMenu(null)}
       onSelect={(id) => {
         void window.webyou.ui.edit(id as TextEditAction).catch(() => undefined)

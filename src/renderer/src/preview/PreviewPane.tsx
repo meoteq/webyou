@@ -256,6 +256,7 @@ export function PreviewPane(): ReactNode {
                 icon={item === 'phone' ? 'phone' : item === 'tablet' ? 'tablet' : 'monitor'}
                 label={t(`preview.${item}`)}
                 selected={size === item}
+                selectedIndicator
                 dense
                 onClick={() => setSize(item)}
               />
@@ -322,7 +323,7 @@ export function PreviewPane(): ReactNode {
           <span className="preview-notice__text">{t('preview.phpFallback')}</span>
           <button
             type="button"
-            className="md-button md-button--tonal preview-notice__install"
+            className="md-button md-button--tonal"
             disabled={installingPhp}
             onClick={() => void installPhp()}
           >

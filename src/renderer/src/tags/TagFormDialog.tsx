@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TagFormValues } from '@shared/tag-markup'
 import { buildTagMarkup, type MarkupLabels } from '@shared/tag-markup'
@@ -6,6 +6,7 @@ import { dirnameRelative } from '@shared/path-text'
 import { errorKey } from '@shared/errors'
 import { Button } from '../components/Button'
 import { Dialog } from '../components/Dialog'
+import { SelectField, TextField } from '../components/Field'
 import { getApi } from '../lib/api'
 import { useApp } from '../state/AppContext'
 import type { TagDefinition, TagFormKind } from './catalog'
@@ -42,54 +43,15 @@ const TITLE_KEYS: Record<TagFormKind, string> = {
   link: 'tags.form.linkTitle'
 }
 
-interface TextFieldProps {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  placeholder?: string
-  autoFocus?: boolean
-  type?: 'text' | 'number'
-  min?: number
-  max?: number
-}
-
-function TextField({
-  label,
-  value,
-  onChange,
-  placeholder,
-  autoFocus,
-  type = 'text',
-  min,
-  max
-}: TextFieldProps): ReactNode {
-  return (
-    <label className="md-field">
-      <span className="md-field__label">{label}</span>
-      <input
-        className="md-field__input"
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        min={min}
-        max={max}
-        autoFocus={autoFocus}
-        data-autofocus={autoFocus ? '' : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
-  )
-}
-
 interface TagFormDialogProps {
   tag: TagDefinition
+  open: boolean
   onClose: () => void
 }
 
-export function TagFormDialog({ tag, onClose }: TagFormDialogProps): ReactNode {
+export function TagFormDialog({ tag, open, onClose }: TagFormDialogProps): ReactNode {
   const { t } = useTranslation()
   const { activeTab, editorRef, settings, showToast } = useApp()
-  const selectId = useId()
   const [values, setValues] = useState<TagFormValues>({
     method: 'post',
     inputType: 'text',
@@ -157,7 +119,7 @@ export function TagFormDialog({ tag, onClose }: TagFormDialogProps): ReactNode {
 
   return (
     <Dialog
-      open
+      open={open}
       title={t(TITLE_KEYS[form])}
       description={form === 'skeleton' ? t('tags.form.skeletonHint') : undefined}
       onClose={onClose}
@@ -182,20 +144,14 @@ export function TagFormDialog({ tag, onClose }: TagFormDialogProps): ReactNode {
               placeholder={t('tags.form.placeholders.title')}
               autoFocus
             />
-            <div className="md-field">
-              <label className="md-field__label" htmlFor={selectId}>
-                {t('tags.form.fields.lang')}
-              </label>
-              <select
-                id={selectId}
-                className="md-field__input"
-                value={values.lang ?? 'en'}
-                onChange={(event) => set('lang', event.target.value)}
-              >
-                <option value="en">English</option>
-                <option value="ru">Русский</option>
-              </select>
-            </div>
+            <SelectField
+              label={t('tags.form.fields.lang')}
+              value={values.lang ?? 'en'}
+              onChange={(value) => set('lang', value)}
+            >
+              <option value="en">English</option>
+              <option value="ru">Русский</option>
+            </SelectField>
           </>
         ) : null}
 
@@ -219,21 +175,18 @@ export function TagFormDialog({ tag, onClose }: TagFormDialogProps): ReactNode {
 
         {form === 'image' ? (
           <>
-            <div className="md-field">
-              <span className="md-field__label">{t('tags.form.fields.src')}</span>
-              <div className="md-field__row">
-                <input
-                  className="md-field__input"
-                  value={values.src ?? ''}
-                  placeholder={t('tags.form.placeholders.src')}
-                  data-autofocus
-                  onChange={(event) => set('src', event.target.value)}
-                />
+            <TextField
+              label={t('tags.form.fields.src')}
+              value={values.src ?? ''}
+              onChange={(value) => set('src', value)}
+              placeholder={t('tags.form.placeholders.src')}
+              autoFocus
+              trailing={
                 <Button variant="tonal" icon="image" onClick={() => void chooseImage()}>
                   {t('actions.browse')}
                 </Button>
-              </div>
-            </div>
+              }
+            />
             <TextField
               label={t('tags.form.fields.alt')}
               value={values.alt ?? ''}
@@ -296,42 +249,30 @@ export function TagFormDialog({ tag, onClose }: TagFormDialogProps): ReactNode {
               placeholder={t('tags.form.placeholders.action')}
               autoFocus
             />
-            <div className="md-field">
-              <label className="md-field__label" htmlFor={`${selectId}-method`}>
-                {t('tags.form.fields.method')}
-              </label>
-              <select
-                id={`${selectId}-method`}
-                className="md-field__input"
-                value={values.method ?? 'post'}
-                onChange={(event) => set('method', event.target.value as 'get' | 'post')}
-              >
-                <option value="post">{t('tags.form.methodPost')}</option>
-                <option value="get">{t('tags.form.methodGet')}</option>
-              </select>
-            </div>
+            <SelectField
+              label={t('tags.form.fields.method')}
+              value={values.method ?? 'post'}
+              onChange={(value) => set('method', value as 'get' | 'post')}
+            >
+              <option value="post">{t('tags.form.methodPost')}</option>
+              <option value="get">{t('tags.form.methodGet')}</option>
+            </SelectField>
           </>
         ) : null}
 
         {form === 'input' ? (
           <>
-            <div className="md-field">
-              <label className="md-field__label" htmlFor={`${selectId}-type`}>
-                {t('tags.form.fields.inputType')}
-              </label>
-              <select
-                id={`${selectId}-type`}
-                className="md-field__input"
-                value={values.inputType ?? 'text'}
-                onChange={(event) => set('inputType', event.target.value)}
-              >
-                {INPUT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`tags.form.inputTypes.${type}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('tags.form.fields.inputType')}
+              value={values.inputType ?? 'text'}
+              onChange={(value) => set('inputType', value)}
+            >
+              {INPUT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(`tags.form.inputTypes.${type}`)}
+                </option>
+              ))}
+            </SelectField>
             {nameField()}
           </>
         ) : null}

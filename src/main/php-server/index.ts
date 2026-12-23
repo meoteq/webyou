@@ -180,7 +180,7 @@ function createStaticServer(root: string): Promise<{ server: StaticServer; port:
             'Cache-Control': 'no-store'
           })
           response.end(
-            `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui;padding:40px;line-height:1.5;max-width:720px;margin:auto;color:#1b1b21}h1{color:#8a4b00}code{background:#f1eff5;padding:2px 6px;border-radius:6px}</style><h1>PHP недоступен / PHP is unavailable</h1><p>Встроенный PHP не запустился. Переустановите WebYou или установите PHP в систему.</p><p>The bundled PHP could not start. Reinstall WebYou or install PHP on this computer.</p>`
+            `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:light dark}body{font-family:system-ui;padding:40px;line-height:1.5;max-width:720px;margin:auto;color:CanvasText;background:Canvas}h1{color:LinkText}code{background:ButtonFace;color:ButtonText;padding:2px 6px;border-radius:6px}</style><h1>PHP недоступен / PHP is unavailable</h1><p>Встроенный PHP не запустился. Переустановите WebYou или установите PHP в систему.</p><p>The bundled PHP could not start. Reinstall WebYou or install PHP on this computer.</p>`
           )
           return
         }

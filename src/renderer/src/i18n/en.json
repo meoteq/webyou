@@ -3,6 +3,7 @@
     "name": "WebYou",
     "tagline": "Learn by building real pages"
   },
+  "loading": "Loading…",
   "actions": {
     "cancel": "Cancel",
     "create": "Create",
@@ -289,7 +290,9 @@
     "dataFolder": "Settings folder",
     "server": "Preview server",
     "serverRunning": "Running on port {{port}}",
-    "serverStopped": "Stopped"
+    "serverStopped": "Stopped",
+    "decreaseFont": "Decrease font size",
+    "increaseFont": "Increase font size"
   },
   "dialog": {
     "createProject": {
@@ -320,6 +323,8 @@
       "label": "New name"
     },
     "trimHint": "Spaces at the beginning and end will be removed.",
+    "nameRequired": "Enter a name.",
+    "nameInvalid": "Use a name without slashes, reserved names, or a trailing dot.",
     "delete": {
       "title": "Delete {{name}}?",
       "message": "The item moves to the Recycle Bin, so you can still restore it later."

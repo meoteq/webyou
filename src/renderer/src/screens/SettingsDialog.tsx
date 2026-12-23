@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ThemePreference } from '@shared/types'
-import { Button } from '../components/Button'
+import { Button, IconButton } from '../components/Button'
 import { Dialog } from '../components/Dialog'
 import { Icon, type IconName } from '../components/Icon'
+import { Slider } from '../components/Slider'
 import { Switch } from '../components/Switch'
 import { useApp } from '../state/AppContext'
 
@@ -86,6 +87,7 @@ export function SettingsDialog(): ReactNode {
                 aria-pressed={settings.language === 'ru'}
                 onClick={() => void updateSettings({ language: 'ru' })}
               >
+                {settings.language === 'ru' ? <Icon name="check" size={18} /> : null}
                 Русский
               </button>
               <button
@@ -94,6 +96,7 @@ export function SettingsDialog(): ReactNode {
                 aria-pressed={settings.language === 'en'}
                 onClick={() => void updateSettings({ language: 'en' })}
               >
+                {settings.language === 'en' ? <Icon name="check" size={18} /> : null}
                 English
               </button>
             </div>
@@ -137,34 +140,34 @@ export function SettingsDialog(): ReactNode {
               <p className="md-body-small">{t('settings.fontSizeHint')}</p>
             </div>
             <div className="range-row">
-              <button
-                type="button"
-                className="md-icon-button md-icon-button--tonal"
-                aria-label={t('settings.fontSize')}
+              <IconButton
+                icon="minus"
+                label={t('settings.decreaseFont')}
+                variant="tonal"
+                dense
+                tooltipSide="right"
                 onClick={() => commitFontSize(fontSize - 1)}
                 disabled={fontSize <= 10}
-              >
-                <Icon name="minus" size={14} />
-              </button>
-              <input
-                type="range"
+              />
+              <Slider
                 min={10}
                 max={32}
                 step={1}
                 value={fontSize}
-                aria-label={t('settings.fontSize')}
-                onChange={(event) => commitFontSize(Number(event.target.value))}
+                label={t('settings.fontSize')}
+                valueText={`${fontSize}px`}
+                onChange={commitFontSize}
               />
               <span className="range-row__value">{fontSize}px</span>
-              <button
-                type="button"
-                className="md-icon-button md-icon-button--tonal"
-                aria-label={t('settings.fontSize')}
+              <IconButton
+                icon="plus"
+                label={t('settings.increaseFont')}
+                variant="tonal"
+                dense
+                tooltipSide="left"
                 onClick={() => commitFontSize(fontSize + 1)}
                 disabled={fontSize >= 32}
-              >
-                <Icon name="plus" size={14} />
-              </button>
+              />
             </div>
           </div>
 
@@ -186,14 +189,14 @@ export function SettingsDialog(): ReactNode {
               <p className="md-body-small">{t('settings.autoSaveHint')}</p>
             </div>
             <div className="range-row">
-              <input
-                type="range"
+              <Slider
                 min={150}
                 max={3000}
                 step={50}
                 value={delay}
-                aria-label={t('settings.autoSave')}
-                onChange={(event) => commitDelay(Number(event.target.value))}
+                label={t('settings.autoSave')}
+                valueText={t('settings.delayValue', { value: delay })}
+                onChange={commitDelay}
               />
               <span className="range-row__value">{t('settings.delayValue', { value: delay })}</span>
             </div>

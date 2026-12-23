@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from './Button'
 import { useTranslation } from 'react-i18next'
+import { useExitPresence } from '../lib/useExitPresence'
 
 interface DialogProps {
   open: boolean
@@ -34,6 +35,7 @@ export function Dialog({
   const restoreRef = useRef<HTMLElement | null>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const { mounted, closing, finish } = useExitPresence(open)
 
   useEffect(() => {
     if (!open) return
@@ -69,13 +71,14 @@ export function Dialog({
     }
   }, [open, dismissible])
 
-  if (!open) return null
+  if (!mounted) return null
 
   return createPortal(
     <div
-      className="md-dialog-scrim"
+      className={`md-dialog-scrim${closing ? ' is-closing' : ''}`}
+      aria-hidden={closing || undefined}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && dismissible) onClose()
+        if (!closing && event.target === event.currentTarget && dismissible) onClose()
       }}
     >
       <div
@@ -86,6 +89,15 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={`md-dialog md-dialog--${size}`}
+        onAnimationEnd={(event) => {
+          if (
+            closing &&
+            event.target === event.currentTarget &&
+            (event.animationName === 'dialog-move-out' || event.animationName === 'fade-out')
+          ) {
+            finish()
+          }
+        }}
       >
         <div className="md-dialog__header">
           <div>

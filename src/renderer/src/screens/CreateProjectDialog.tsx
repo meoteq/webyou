@@ -5,6 +5,7 @@ import { isValidEntryName } from '@shared/names'
 import { errorKey } from '@shared/errors'
 import { Button } from '../components/Button'
 import { Dialog } from '../components/Dialog'
+import { TextField } from '../components/Field'
 import { Icon, type IconName } from '../components/Icon'
 import { getApi } from '../lib/api'
 import { useApp } from '../state/AppContext'
@@ -23,18 +24,36 @@ export function CreateProjectDialog(): ReactNode {
   const [location, setLocation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [nameTouched, setNameTouched] = useState(false)
 
   useEffect(() => {
     if (!createOpen) return
     setTemplate(createTemplate ?? 'blank')
     setError(null)
     setBusy(false)
+    setNameTouched(false)
     setLocation((current) => current || appInfo?.documentsDir || '')
   }, [createOpen, createTemplate, appInfo?.documentsDir])
 
   const trimmed = name.trim()
   const validName = isValidEntryName(trimmed)
   const valid = validName && location.length > 0 && !busy
+  const nameError = !nameTouched
+    ? null
+    : trimmed.length === 0
+      ? t('dialog.nameRequired')
+      : validName
+        ? null
+        : t('dialog.nameInvalid')
+  const nameHint =
+    trimmed !== name && trimmed.length > 0 ? (
+      <>
+        <span>{t('dialog.createProject.nameHint')}</span>
+        <span>{t('dialog.trimHint')}</span>
+      </>
+    ) : (
+      t('dialog.createProject.nameHint')
+    )
 
   const browse = async (): Promise<void> => {
     try {
@@ -118,45 +137,45 @@ export function CreateProjectDialog(): ReactNode {
           </div>
         </div>
 
-        <label className="md-field">
-          <span className="md-field__label">{t('dialog.createProject.name')}</span>
-          <input
-            className="md-field__input"
-            value={name}
-            autoFocus
-            data-autofocus
-            spellCheck={false}
-            placeholder={t('dialog.createProject.namePlaceholder')}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                void submit()
-              }
-            }}
-          />
-          <span className="md-field__hint">{t('dialog.createProject.nameHint')}</span>
-          {trimmed !== name && trimmed.length > 0 ? (
-            <span className="md-field__hint">{t('dialog.trimHint')}</span>
-          ) : null}
-        </label>
+        <TextField
+          label={t('dialog.createProject.name')}
+          value={name}
+          onChange={setName}
+          onBlur={() => setNameTouched(true)}
+          autoFocus
+          data-autofocus
+          spellCheck={false}
+          placeholder={t('dialog.createProject.namePlaceholder')}
+          hint={nameHint}
+          error={nameError}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              setNameTouched(true)
+              void submit()
+            }
+          }}
+        />
 
-        <div className="md-field">
-          <span className="md-field__label">{t('dialog.createProject.location')}</span>
-          <div className="md-field__row">
-            <input
-              className="md-field__input md-field__input--mono"
-              value={location}
-              readOnly
-              placeholder={t('dialog.createProject.locationPlaceholder')}
-            />
+        <TextField
+          label={t('dialog.createProject.location')}
+          value={location}
+          onChange={() => undefined}
+          readOnly
+          mono
+          placeholder={t('dialog.createProject.locationPlaceholder')}
+          trailing={
             <Button variant="tonal" icon="folderOpen" onClick={() => void browse()}>
               {t('actions.browse')}
             </Button>
-          </div>
-        </div>
+          }
+        />
 
-        {error ? <p className="md-field__error">{t(error)}</p> : null}
+        {error ? (
+          <p className="md-field__error" role="alert">
+            {t(error)}
+          </p>
+        ) : null}
       </div>
     </Dialog>
   )

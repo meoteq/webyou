@@ -11,6 +11,8 @@ export function TagShelf(): ReactNode {
   const { activeTab, editorRef, setPanel, showToast } = useApp()
   const [group, setGroup] = useState<TagGroup>('structure')
   const [formTag, setFormTag] = useState<TagDefinition | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const [formSession, setFormSession] = useState(0)
 
   const extension = activeTab ? extnameText(activeTab.name) : ''
   const enabled = extension === '.html' || extension === '.htm' || extension === '.php'
@@ -27,6 +29,8 @@ export function TagShelf(): ReactNode {
     }
     if (tag.form) {
       setFormTag(tag)
+      setFormSession((session) => session + 1)
+      setFormOpen(true)
       return
     }
     if (!tag.spec || !editorRef.current) {
@@ -81,9 +85,10 @@ export function TagShelf(): ReactNode {
 
       {formTag ? (
         <TagFormDialog
-          key={formTag.id}
+          key={`${formTag.id}:${formSession}`}
           tag={formTag}
-          onClose={() => setFormTag(null)}
+          open={formOpen}
+          onClose={() => setFormOpen(false)}
         />
       ) : null}
     </section>

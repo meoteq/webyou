@@ -40,6 +40,18 @@
   --md-sys-color-inverse-primary: #98cbff;
   --md-sys-color-shadow: #000000;
   --md-sys-color-scrim: #000000;
+
+  /* App semantic roles not defined by Material 3. Checked for WCAG AA contrast. */
+  --webyou-color-success: #1b6b3a;
+  --webyou-color-on-success: #ffffff;
+  --webyou-color-success-container: #c6f0d3;
+  --webyou-color-on-success-container: #00391b;
+  --webyou-color-warning: #7a4e00;
+  --webyou-color-on-warning: #ffffff;
+  --webyou-color-warning-container: #ffe2b8;
+  --webyou-color-on-warning-container: #2a1800;
+  --webyou-color-inverse-error: #ffdad6;
+
   /* Shape scale (M3 Expressive adds 20 / 32 / 48). */
   --md-sys-shape-none: 0px;
   --md-sys-shape-xs: 4px;
@@ -125,24 +137,45 @@
   --md-sys-typescale-emphasized-label-large-weight: 600;
   --md-sys-typescale-emphasized-headline-small-weight: 600;
 
-  /* Expressive motion. Spatial springs may overshoot; effects never do. */
+  /* Expressive motion springs, using the published web cubic-bezier fallbacks.
+     Spatial springs may overshoot; effects never do. */
   --md-sys-motion-spatial-default: 500ms cubic-bezier(0.38, 1.21, 0.22, 1);
   --md-sys-motion-spatial-fast: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
-  --md-sys-motion-spatial-slow: 650ms cubic-bezier(0.38, 1.21, 0.22, 1);
-  --md-sys-motion-effects-default: 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
-  --md-sys-motion-effects-slow: 250ms cubic-bezier(0.31, 0.94, 0.34, 1);
+  --md-sys-motion-spatial-slow: 650ms cubic-bezier(0.39, 1.29, 0.35, 0.98);
+  --md-sys-motion-effects-fast: 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
+  --md-sys-motion-effects-default: 200ms cubic-bezier(0.34, 0.8, 0.34, 1);
+  --md-sys-motion-effects-slow: 300ms cubic-bezier(0.34, 0.88, 0.34, 1);
 
   /* State layers. */
   --md-sys-state-hover: 0.08;
   --md-sys-state-focus: 0.1;
   --md-sys-state-pressed: 0.1;
   --md-sys-state-dragged: 0.16;
+  --md-sys-state-disabled-container: 0.12;
+  --md-sys-state-disabled-content: 0.38;
+
+  /* App-level interaction values not defined by Material 3. */
+  --webyou-state-selection: 0.22;
+  --webyou-state-active-line: 0.06;
+  --webyou-scrim-opacity: 0.46;
 
   /* Elevation for menus, dialogs, and the floating rail. */
-  --md-sys-elevation-1: 0 1px 2px rgb(0 0 0 / 0.18), 0 1px 3px 1px rgb(0 0 0 / 0.08);
-  --md-sys-elevation-2: 0 2px 6px 2px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.18);
-  --md-sys-elevation-3: 0 6px 18px 4px rgb(0 0 0 / 0.14), 0 2px 4px rgb(0 0 0 / 0.18);
+  --md-sys-elevation-1: 0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow) 18%, transparent), 0 1px 3px 1px color-mix(in srgb, var(--md-sys-color-shadow) 8%, transparent);
+  --md-sys-elevation-2: 0 2px 6px 2px color-mix(in srgb, var(--md-sys-color-shadow) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow) 18%, transparent);
+  --md-sys-elevation-3: 0 6px 18px 4px color-mix(in srgb, var(--md-sys-color-shadow) 14%, transparent), 0 2px 4px color-mix(in srgb, var(--md-sys-color-shadow) 18%, transparent);
 
+  /* Theme preview swatches: both schemes render side by side in Settings. */
+  --webyou-theme-preview-light-surface: #f7f9ff;
+  --webyou-theme-preview-light-primary-container: #cfe5ff;
+  --webyou-theme-preview-light-surface-container: #e8eef9;
+  --webyou-theme-preview-light-surface-container-low: #edf4ff;
+  --webyou-theme-preview-dark-surface: #0d141b;
+  --webyou-theme-preview-dark-primary-container: #004a77;
+  --webyou-theme-preview-dark-surface-container: #192028;
+  --webyou-theme-preview-dark-surface-container-low: #151c24;
+
+  /* Browser page canvas behind the preview webview. */
+  --webyou-color-page-canvas: #ffffff;
 }
 
 [data-theme='dark'] {
@@ -182,6 +215,17 @@
   --md-sys-color-inverse-primary: #00639d;
   --md-sys-color-shadow: #000000;
   --md-sys-color-scrim: #000000;
+
+  /* App semantic roles not defined by Material 3. Checked for WCAG AA contrast. */
+  --webyou-color-success: #8fd6a4;
+  --webyou-color-on-success: #00391b;
+  --webyou-color-success-container: #1b4d2c;
+  --webyou-color-on-success-container: #c6f0d3;
+  --webyou-color-warning: #ffb95c;
+  --webyou-color-on-warning: #402b00;
+  --webyou-color-warning-container: #5b3f00;
+  --webyou-color-on-warning-container: #ffe2b8;
+  --webyou-color-inverse-error: #93000a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -222,5 +266,16 @@
     --md-sys-color-inverse-primary: #00639d;
     --md-sys-color-shadow: #000000;
     --md-sys-color-scrim: #000000;
+
+    /* App semantic roles not defined by Material 3. Checked for WCAG AA contrast. */
+    --webyou-color-success: #8fd6a4;
+    --webyou-color-on-success: #00391b;
+    --webyou-color-success-container: #1b4d2c;
+    --webyou-color-on-success-container: #c6f0d3;
+    --webyou-color-warning: #ffb95c;
+    --webyou-color-on-warning: #402b00;
+    --webyou-color-warning-container: #5b3f00;
+    --webyou-color-on-warning-container: #ffe2b8;
+    --webyou-color-inverse-error: #93000a;
   }
 }
