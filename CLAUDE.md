@@ -248,6 +248,16 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   `tokens.css`; the same generator writes preview swatches, app success/warning
   roles, and `src/shared/theme.ts` window colors. After changing the source
   color, regenerate and check contrast. Do not edit generated files by hand.
+- Motion uses the published M3 Expressive damping/stiffness tokens, sampled by
+  `scripts/motion-springs.mjs` into documented `--webyou-motion-{spatial,effects}-*`
+  CSS `linear()` curves (a web adaptation, not an official Material timing API).
+  Geometry (transform, radius, clip-path, font-size) uses spatial springs;
+  color/opacity/state layers use critically damped effects springs with no
+  overshoot. Overlays pair separate effects and spatial animations; exit
+  presence waits for the longer spatial animation, or for the single reduced
+  motion fade when CSS replaces it. Do not animate width/height/left/top in
+  transitions; use transforms (including FLIP for the tab and segment
+  indicators) and keep reduced-motion overrides explicit.
 - UI typography in `app.css` uses complete M3 role tokens (size, line,
   weight, tracking); emphasized weights are generated alongside the base
   roles. Spacing uses the app-level `--webyou-space-*` scale (2–48 px);

@@ -15,6 +15,7 @@ import {
   argbFromHex,
   hexFromArgb
 } from '@material/material-color-utilities'
+import { motionSpringParameterTokens, motionSpringTokens } from './motion-springs.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
@@ -247,18 +248,11 @@ function scaleBlock() {
     '  --md-sys-motion-easing-legacy-accelerate: cubic-bezier(0.4, 0, 1, 1);',
     '  --md-sys-motion-easing-legacy-decelerate: cubic-bezier(0, 0, 0.2, 1);',
     '  --md-sys-motion-easing-linear: cubic-bezier(0, 0, 1, 1);',
-    '  --md-sys-motion-spring-default-spatial-damping: 0.9;',
-    '  --md-sys-motion-spring-default-spatial-stiffness: 700;',
-    '  --md-sys-motion-spring-fast-spatial-damping: 0.9;',
-    '  --md-sys-motion-spring-fast-spatial-stiffness: 1400;',
-    '  --md-sys-motion-spring-slow-spatial-damping: 0.9;',
-    '  --md-sys-motion-spring-slow-spatial-stiffness: 300;',
-    '  --md-sys-motion-spring-default-effects-damping: 1;',
-    '  --md-sys-motion-spring-default-effects-stiffness: 1600;',
-    '  --md-sys-motion-spring-fast-effects-damping: 1;',
-    '  --md-sys-motion-spring-fast-effects-stiffness: 3800;',
-    '  --md-sys-motion-spring-slow-effects-damping: 1;',
-    '  --md-sys-motion-spring-slow-effects-stiffness: 800;',
+    ...motionSpringParameterTokens().map(([name, value]) => `  ${name}: ${value};`),
+    '',
+    '  /* Web adaptation: the Expressive damping/stiffness tokens sampled into',
+    '     CSS linear() curves (mass 1, zero initial velocity, 0.1% settle). */',
+    ...motionSpringTokens().map(([name, value]) => `  ${name}: ${value};`),
     '',
     '  /* State layers. */',
     '  --md-sys-state-hover: 0.08;',

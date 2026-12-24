@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/Feedback'
 import { ContextMenu, type MenuItemSpec } from '../components/Menu'
+import { animateIndicator, type IndicatorRect } from '../lib/motion'
 import { CodeEditor } from './CodeEditor'
 import { useApp } from '../state/AppContext'
 
@@ -43,6 +44,7 @@ export function EditorPane(): ReactNode {
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
   const tabStripRef = useRef<HTMLDivElement | null>(null)
+  const previousTabRect = useRef<IndicatorRect | null>(null)
 
   const activeProblems = useMemo(
     () => (activeTab ? problems.filter((problem) => problem.file === activeTab.relative) : []),
@@ -87,26 +89,38 @@ export function EditorPane(): ReactNode {
 
   const dirty = activeTab ? activeTab.content !== activeTab.saved : false
 
-  const measureIndicator = useCallback((): void => {
+  const measureIndicator = useCallback((animate = false): void => {
     const strip = tabStripRef.current
     if (!strip) return
+    const indicator = strip.querySelector<HTMLElement>('.file-tab-indicator')
     const active = strip.querySelector<HTMLElement>('[data-active="true"]')
     if (!active) {
       strip.style.setProperty('--tab-w', '0px')
+      indicator?.getAnimations().forEach((animation) => animation.cancel())
+      previousTabRect.current = null
       return
     }
-    strip.style.setProperty('--tab-x', `${active.offsetLeft}px`)
-    strip.style.setProperty('--tab-w', `${active.offsetWidth}px`)
+    const next = { x: active.offsetLeft, width: active.offsetWidth }
+    strip.style.setProperty('--tab-x', `${next.x}px`)
+    strip.style.setProperty('--tab-w', `${next.width}px`)
+    if (indicator) {
+      if (animate) {
+        animateIndicator(indicator, previousTabRect.current, next)
+      } else {
+        indicator.getAnimations().forEach((animation) => animation.cancel())
+      }
+    }
+    previousTabRect.current = next
   }, [])
 
   useLayoutEffect(() => {
-    measureIndicator()
+    measureIndicator(true)
   }, [measureIndicator, activePath, tabs.length, dirty])
 
   useEffect(() => {
     const strip = tabStripRef.current
     if (!strip) return
-    const observer = new ResizeObserver(measureIndicator)
+    const observer = new ResizeObserver(() => measureIndicator(false))
     observer.observe(strip)
     const active = strip.querySelector<HTMLElement>('[data-active="true"]')
     if (active) observer.observe(active)

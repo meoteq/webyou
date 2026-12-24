@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Icon'
+import { isExitAnimationEnd } from '../lib/motion'
 import { useExitPresence } from '../lib/useExitPresence'
 
 export interface MenuItemSpec {
@@ -183,13 +184,7 @@ export function ContextMenu({
         }}
         onKeyDown={onMenuKeyDown}
         onAnimationEnd={(event) => {
-          if (
-            closing &&
-            event.target === event.currentTarget &&
-            (event.animationName === 'menu-move-out' || event.animationName === 'fade-out')
-          ) {
-            finish()
-          }
+          if (closing && isExitAnimationEnd(event, 'menu-move-out')) finish()
         }}
       >
         {view.items.map((item, index) => (

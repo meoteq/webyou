@@ -19,6 +19,8 @@ import { Brand } from '../components/Brand'
 import { IconButton } from '../components/Button'
 import { Icon, type IconName } from '../components/Icon'
 import { Spinner } from '../components/Feedback'
+import { isExitAnimationEnd } from '../lib/motion'
+import { useExitPresence } from '../lib/useExitPresence'
 import { FileTree } from '../files/FileTree'
 import { EditorPane } from '../editor/EditorPane'
 import { TagShelf } from '../tags/TagShelf'
@@ -67,6 +69,7 @@ export function Workspace(): ReactNode {
   const compact = windowClass === 'compact'
   const [compactTreeOpen, setCompactTreeOpen] = useState(false)
   const [compactTagsOpen, setCompactTagsOpen] = useState(false)
+  const treeOverlay = useExitPresence(compact && compactTreeOpen, 400)
   const treeToggleRef = useRef<HTMLButtonElement | null>(null)
   const drawerRef = useRef<HTMLDivElement | null>(null)
   const previousClass = useRef(windowClass)
@@ -489,20 +492,26 @@ export function Workspace(): ReactNode {
 
           <ProblemsPanel />
 
-          {compact && compactTreeOpen ? (
+          {compact && treeOverlay.mounted ? (
             <>
               <div
-                className="supporting-scrim"
+                className={`supporting-scrim${treeOverlay.closing ? ' is-closing' : ''}`}
                 aria-hidden="true"
-                onClick={closeTreeOverlay}
+                onClick={treeOverlay.closing ? undefined : closeTreeOverlay}
               />
               <div
-                className="supporting-drawer"
+                className={`supporting-drawer${treeOverlay.closing ? ' is-closing' : ''}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label={t('workspace.files')}
+                aria-hidden={treeOverlay.closing || undefined}
                 tabIndex={-1}
                 ref={drawerRef}
+                onAnimationEnd={(event) => {
+                  if (treeOverlay.closing && isExitAnimationEnd(event, 'drawer-move-out')) {
+                    treeOverlay.finish()
+                  }
+                }}
               >
                 <FileTree onClose={closeTreeOverlay} />
               </div>

@@ -33,13 +33,8 @@
   /* Design decision: plain tooltip reveal delay; M3 specifies no timing. */
   --webyou-tooltip-delay: 450ms;
 
-  /* Material 3 Expressive button/icon-button shape morph timing from the
-     material-web labs/gb button and icon-button tokens. */
-  --webyou-motion-morph: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
-
-  /* Official component motion literal not represented by the web duration
-     tokens: labs/gb switch grid/clip transition (75ms, easing-legacy). */
-  --webyou-motion-switch: 75ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* Spatial and effects spring curves are generated into tokens.css from the
+     M3 Expressive damping/stiffness tokens. */
 
   /* Compose CircularProgressIndicator cycle (CircularAnimationProgressDuration). */
   --webyou-motion-spinner-cycle: 6000ms;
@@ -210,8 +205,7 @@ button:disabled {
   text-align: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-duration-short3)
-    var(--md-sys-motion-easing-standard);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 [data-tooltip]:hover::after,
@@ -245,7 +239,7 @@ button:disabled {
 
 /* Material 3 Expressive button (material-web labs/gb components/button):
    sm height 40px, capsule radius derived from the container height, which
-   morphs to sm (8px) while pressed with the expressive morph timing. */
+   morphs to sm (8px) while pressed on the spatial spring. */
 .md-button {
   --md-button-height: 40px;
   position: relative;
@@ -267,11 +261,12 @@ button:disabled {
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    box-shadow var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-radius var(--webyou-motion-morph);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    box-shadow var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    border-radius var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing);
 }
 
 .md-button:active:not(:disabled) {
@@ -479,7 +474,7 @@ button:disabled {
    Standard sits on a transparent container with an on-surface-variant icon;
    filled and tonal follow the labs/gb token mixins. The capsule radius is
    derived from the container height, morphs to md (12px) when selected and
-   to sm (8px) while pressed. */
+   to sm (8px) while pressed on the spatial spring. */
 .md-icon-button {
   --md-icon-button-height: 40px;
   position: relative;
@@ -494,10 +489,11 @@ button:disabled {
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-radius var(--webyou-motion-morph);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    border-radius var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing);
 }
 
 /* 40px standard icon buttons keep a 48px hit target. The tooltip uses ::after
@@ -657,8 +653,9 @@ button:disabled {
 
 /* Material 3 Expressive chip (material-web labs/gb chip). Share the base
    geometry with the outlined chip; the filter variant (selected) switches to
-   the full corner and secondary-container. labs/gb chips have no shape or
-   color transitions; the pressed radius snaps to sm immediately. */
+   the full corner and secondary-container. labs/gb chips snap shape changes;
+   WebYou morphs selected and pressed corners on the spatial spring so they
+   match buttons and icon buttons. Color state changes still snap. */
 .md-chip {
   position: relative;
   display: inline-flex;
@@ -681,6 +678,8 @@ button:disabled {
   user-select: none;
   cursor: pointer;
   box-sizing: border-box;
+  transition: border-radius var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing);
 }
 
 /* 32px chip visual with a 40px high hit target; chip rows use an 8px gap. */
@@ -803,10 +802,10 @@ button:disabled {
   text-overflow: ellipsis;
   pointer-events: none;
   transition:
-    transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    font-size var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
-    background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
+    transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing),
+    font-size var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .md-field__box:focus-within .md-field__label,
@@ -845,9 +844,9 @@ button:disabled {
   font-kerning: inherit;
   letter-spacing: var(--md-sys-typescale-body-large-tracking);
   transition:
-    border-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
-    background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
-    outline-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    outline-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .md-field__input:hover:not(:disabled):not(:focus) {
@@ -978,7 +977,7 @@ select.md-field__input:disabled {
 /* Switch — material-web labs/gb switch. Track is 52×32 with a 2px outline
    and capsule shape. The 28px handle box is clipped to a circle whose clip
    size morphs from 16px (unselected) to 24px (selected) and 28px (pressed);
-   its center moves from padding-box x=14px to x=34px. */
+   its center moves from padding-box x=14px to x=34px with a translate. */
 .md-switch {
   --md-switch-track-width: 52px;
   --md-switch-track-height: 32px;
@@ -1013,8 +1012,8 @@ select.md-field__input:disabled {
   border-radius: calc(var(--md-switch-track-height) / 2);
   background: var(--md-sys-color-surface-container-highest);
   transition:
-    background-color var(--webyou-motion-switch),
-    border-color var(--webyou-motion-switch);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 /* 40px state layer centered on the handle; labs/gb uses the track ::after. */
@@ -1030,10 +1029,11 @@ select.md-field__input:disabled {
   opacity: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .md-switch__thumb {
+  --md-switch-thumb-x: 0px;
   position: absolute;
   top: 50%;
   left: 14px;
@@ -1043,11 +1043,11 @@ select.md-field__input:disabled {
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-outline);
   clip-path: circle(8px);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) translateX(var(--md-switch-thumb-x));
   transition:
-    left var(--webyou-motion-switch),
-    background-color var(--webyou-motion-switch),
-    clip-path var(--webyou-motion-switch);
+    transform var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing),
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    clip-path var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing);
 }
 
 .md-switch:hover input:not(:disabled) + .md-switch__track .md-switch__thumb {
@@ -1077,7 +1077,7 @@ select.md-field__input:disabled {
 }
 
 .md-switch input:checked + .md-switch__track .md-switch__thumb {
-  left: 34px;
+  --md-switch-thumb-x: 20px;
   background: var(--md-sys-color-on-primary);
   clip-path: circle(12px);
 }
@@ -1265,11 +1265,11 @@ select.md-field__input:disabled {
   height: 44px;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-primary);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scaleX(1);
   pointer-events: none;
   transition:
-    width var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
-    background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
+    transform var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing),
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 /* 40px state layer centered on the handle. */
@@ -1285,7 +1285,7 @@ select.md-field__input:disabled {
   opacity: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .md-slider:hover .md-slider__handle::before {
@@ -1299,7 +1299,7 @@ select.md-field__input:disabled {
 
 .md-slider__input:active ~ .md-slider__handle,
 .md-slider__input:focus-visible ~ .md-slider__handle {
-  width: 2px;
+  transform: translate(-50%, -50%) scaleX(0.5);
 }
 
 /* Value indicator (label): inverse-surface capsule, label-lg, 48px minimum
@@ -1328,8 +1328,8 @@ select.md-field__input:disabled {
   transform: translateX(-50%) scale(0.8);
   transform-origin: center bottom;
   transition:
-    opacity var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized),
-    transform var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized);
+    opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing);
   pointer-events: none;
 }
 
@@ -1358,7 +1358,7 @@ select.md-field__input:disabled {
   opacity: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .md-slider__input:focus-visible ~ .md-slider__focus-ring {
@@ -1429,12 +1429,10 @@ select.md-field__input:disabled {
   left: 0;
   width: var(--seg-w, 0px);
   transform: translateX(var(--seg-x, 0px));
+  transform-origin: left center;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-secondary-container);
   pointer-events: none;
-  transition:
-    transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized),
-    width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
 }
 
 .segmented__button {
@@ -1457,9 +1455,9 @@ select.md-field__input:disabled {
   letter-spacing: var(--md-sys-typescale-label-large-tracking);
   white-space: nowrap;
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    transform var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing);
 }
 
 .segmented__button--icon {
@@ -1556,14 +1554,14 @@ select.md-field__input:disabled {
     transparent
   );
   backdrop-filter: blur(3px);
-  animation: fade-in var(--md-sys-motion-duration-short4)
-    var(--md-sys-motion-easing-standard) both;
+  animation: fade-in var(--webyou-motion-effects-default-duration)
+    var(--webyou-motion-effects-default-easing) both;
 }
 
 .md-dialog-scrim.is-closing {
   pointer-events: none;
-  animation: fade-out var(--md-sys-motion-duration-short3)
-    var(--md-sys-motion-easing-standard) both;
+  animation: fade-out var(--webyou-motion-effects-fast-duration)
+    var(--webyou-motion-effects-fast-easing) both;
 }
 
 .md-dialog {
@@ -1576,18 +1574,18 @@ select.md-field__input:disabled {
   color: var(--md-sys-color-on-surface);
   box-shadow: var(--md-sys-elevation-3);
   animation:
-    fade-in var(--md-sys-motion-duration-short4)
-      var(--md-sys-motion-easing-standard) both,
-    dialog-move-in var(--md-sys-motion-duration-long2)
-      var(--md-sys-motion-easing-emphasized) both;
+    fade-in var(--webyou-motion-effects-default-duration)
+      var(--webyou-motion-effects-default-easing) both,
+    dialog-move-in var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing) both;
 }
 
 .md-dialog-scrim.is-closing .md-dialog {
   animation:
-    fade-out var(--md-sys-motion-duration-short3)
-      var(--md-sys-motion-easing-standard) both,
-    dialog-move-out var(--md-sys-motion-duration-medium3)
-      var(--md-sys-motion-easing-emphasized-accelerate) both;
+    fade-out var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    dialog-move-out var(--webyou-motion-spatial-fast-duration)
+      var(--webyou-motion-spatial-fast-easing) both;
 }
 
 .md-dialog--medium {
@@ -1716,19 +1714,19 @@ select.md-field__input:disabled {
   box-shadow: var(--md-sys-elevation-2);
   isolation: isolate;
   animation:
-    fade-in var(--md-sys-motion-duration-short3)
-      var(--md-sys-motion-easing-standard) both,
-    menu-move-in var(--md-sys-motion-duration-medium3)
-      var(--md-sys-motion-easing-emphasized) both;
+    fade-in var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    menu-move-in var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing) both;
 }
 
 .md-menu.is-closing {
   pointer-events: none;
   animation:
-    fade-out var(--md-sys-motion-duration-short3)
-      var(--md-sys-motion-easing-standard) both,
-    menu-move-out var(--md-sys-motion-duration-medium3)
-      var(--md-sys-motion-easing-emphasized-accelerate) both;
+    fade-out var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    menu-move-out var(--webyou-motion-spatial-fast-duration)
+      var(--webyou-motion-spatial-fast-easing) both;
 }
 
 /* Text menus carry shortcuts, so they need a little more room. */
@@ -1767,8 +1765,7 @@ select.md-field__input:disabled {
   z-index: -1;
   border-radius: inherit;
   background: transparent;
-  transition: background-color var(--md-sys-motion-duration-short3)
-    var(--md-sys-motion-easing-standard);
+  transition: background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
   pointer-events: none;
 }
 
@@ -1920,19 +1917,19 @@ select.md-field__input:disabled {
   letter-spacing: var(--md-sys-typescale-body-medium-tracking);
   transform: translateX(-50%);
   animation:
-    fade-in var(--md-sys-motion-duration-short3)
-      var(--md-sys-motion-easing-standard) both,
-    snackbar-move-in var(--md-sys-motion-duration-medium3)
-      var(--md-sys-motion-easing-emphasized) both;
+    fade-in var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    snackbar-move-in var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing) both;
 }
 
 .md-snackbar.is-closing {
   pointer-events: none;
   animation:
-    fade-out var(--md-sys-motion-duration-short3)
-      var(--md-sys-motion-easing-standard) both,
-    snackbar-move-out var(--md-sys-motion-duration-medium3)
-      var(--md-sys-motion-easing-emphasized-accelerate) both;
+    fade-out var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    snackbar-move-out var(--webyou-motion-spatial-fast-duration)
+      var(--webyou-motion-spatial-fast-easing) both;
 }
 
 .md-snackbar > svg {
@@ -1980,8 +1977,8 @@ select.md-field__input:disabled {
   color: inherit;
   cursor: pointer;
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 /* Extend the 40px close button to the full 48px touch target. */
@@ -2062,8 +2059,8 @@ select.md-field__input:disabled {
   background: var(--md-sys-color-surface-container-high);
   box-shadow: var(--md-sys-elevation-2);
   transform: translateX(-50%);
-  animation: fade-in var(--md-sys-motion-duration-short3)
-    var(--md-sys-motion-easing-standard) both;
+  animation: fade-in var(--webyou-motion-effects-fast-duration)
+    var(--webyou-motion-effects-fast-easing) both;
 }
 
 .md-floating-toolbar__button {
@@ -2340,10 +2337,13 @@ select.md-field__input:disabled {
   box-shadow: var(--md-sys-elevation-3);
   transform: rotate(-1.6deg);
   overflow: hidden;
-  /* App-level start-screen entrance; durations/easings use the M3 web tokens. */
+  /* App-level start-screen entrance: effects fade without overshoot, spatial
+     geometry settles on the slow Expressive spring. */
   animation:
-    fade-in var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard) both,
-    hero-window-move var(--md-sys-motion-duration-long2) var(--md-sys-motion-easing-emphasized) both;
+    fade-in var(--webyou-motion-effects-default-duration)
+      var(--webyou-motion-effects-default-easing) both,
+    hero-window-move var(--webyou-motion-spatial-slow-duration)
+      var(--webyou-motion-spatial-slow-easing) both;
 }
 
 .hero-window__bar {
@@ -2557,7 +2557,7 @@ select.md-field__input:disabled {
   background: var(--md-sys-color-on-surface);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .template-card:hover::after {
@@ -2603,7 +2603,7 @@ select.md-field__input:disabled {
   height: 32px;
   border-radius: var(--md-sys-shape-full);
   color: var(--md-sys-color-on-surface-variant);
-  transition: transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+  transition: transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing);
 }
 
 .template-card:hover .template-card__arrow {
@@ -2814,8 +2814,7 @@ select.md-field__input:disabled {
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
-  transition: background-color var(--md-sys-motion-duration-short3)
-    var(--md-sys-motion-easing-standard);
+  transition: background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 button.project-chip:hover {
@@ -2879,7 +2878,7 @@ button.project-chip:active {
   font-weight: var(--md-sys-typescale-emphasized-label-medium-weight);
   letter-spacing: var(--md-sys-typescale-label-medium-tracking);
   white-space: nowrap;
-  transition: background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 button.status-chip::before {
@@ -3000,7 +2999,7 @@ button.status-chip:active:not(:disabled) {
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
   user-select: none;
-  transition: color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+  transition: color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .rail__item:hover:not(:disabled),
@@ -3060,7 +3059,7 @@ button.status-chip:active:not(:disabled) {
   height: 32px;
   border-radius: var(--md-sys-shape-full);
   color: inherit;
-  transition: color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+  transition: color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .rail__indicator::before {
@@ -3073,8 +3072,8 @@ button.status-chip:active:not(:disabled) {
   opacity: 0;
   transform: scaleX(0.5);
   transition:
-    opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized),
-    transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+    opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing);
 }
 
 .rail__item.is-active .rail__indicator::before {
@@ -3092,7 +3091,7 @@ button.status-chip:active:not(:disabled) {
   background: var(--md-sys-color-on-surface);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .rail__item.is-active .rail__indicator::after {
@@ -3178,8 +3177,14 @@ button.status-chip:active:not(:disabled) {
     var(--md-sys-color-scrim) calc(var(--webyou-scrim-opacity) * 100%),
     transparent
   );
-  animation: fade-in var(--md-sys-motion-duration-short4)
-    var(--md-sys-motion-easing-standard) both;
+  animation: fade-in var(--webyou-motion-effects-fast-duration)
+    var(--webyou-motion-effects-fast-easing) both;
+}
+
+.supporting-scrim.is-closing {
+  pointer-events: none;
+  animation: fade-out var(--webyou-motion-effects-fast-duration)
+    var(--webyou-motion-effects-fast-easing) both;
 }
 
 .supporting-drawer {
@@ -3193,8 +3198,20 @@ button.status-chip:active:not(:disabled) {
   border-radius: var(--md-sys-shape-xl);
   box-shadow: var(--md-sys-elevation-3);
   outline: none;
-  animation: fade-in var(--md-sys-motion-duration-short4)
-    var(--md-sys-motion-easing-standard) both;
+  animation:
+    fade-in var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    drawer-move-in var(--webyou-motion-spatial-default-duration)
+      var(--webyou-motion-spatial-default-easing) both;
+}
+
+.supporting-drawer.is-closing {
+  pointer-events: none;
+  animation:
+    fade-out var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both,
+    drawer-move-out var(--webyou-motion-spatial-fast-duration)
+      var(--webyou-motion-spatial-fast-easing) both;
 }
 
 .supporting-drawer .tree-pane {
@@ -3269,13 +3286,14 @@ button.status-chip:active:not(:disabled) {
   height: 36px;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-outline);
+  transform: scaleY(1);
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    height var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    transform var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing);
 }
 
 .splitter:hover .splitter__grip {
-  height: 56px;
+  transform: scaleY(1.5556);
   background: var(--md-sys-color-primary);
 }
 
@@ -3382,7 +3400,7 @@ body.is-resizing * {
   color: var(--md-sys-color-on-surface);
   cursor: default;
   user-select: none;
-  transition: background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .tree-row:focus-visible {
@@ -3469,7 +3487,7 @@ body.is-resizing * {
   display: flex;
   margin-left: auto;
   opacity: 0;
-  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .tree-row:hover .tree-row__actions,
@@ -3592,9 +3610,9 @@ body.is-resizing * {
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface);
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .tag-button:hover:not(:disabled) {
@@ -3686,12 +3704,10 @@ body.is-resizing * {
   height: 40px;
   margin: auto 0;
   transform: translateX(var(--tab-x, 0px));
+  transform-origin: left center;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-primary-container);
   pointer-events: none;
-  transition:
-    transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized),
-    width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
 }
 
 .file-tab {
@@ -3704,8 +3720,8 @@ body.is-resizing * {
   border-radius: var(--md-sys-shape-md);
   color: var(--md-sys-color-on-surface-variant);
   transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .file-tab:hover {
@@ -4072,9 +4088,8 @@ body.is-resizing * {
   border-radius: var(--md-sys-shape-lg);
   background: var(--md-sys-color-surface-container-lowest);
   box-shadow: var(--md-sys-elevation-2);
-  transition:
-    width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized),
-    border-radius var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+  /* Device width changes resize the webview viewport. Animating width here
+     would reflow the embedded page on every frame, so the change is immediate. */
 }
 
 .preview-frame {
@@ -4441,8 +4456,8 @@ body.is-resizing * {
   color: var(--md-sys-color-on-surface-variant);
   text-align: left;
   transition:
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .theme-option:hover {
@@ -4626,8 +4641,8 @@ body.is-resizing * {
   background: var(--md-sys-color-surface-container-low);
   text-align: left;
   transition:
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    border-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .template-option--secondary {
@@ -4706,8 +4721,8 @@ body.is-resizing * {
   opacity: 0;
   transform: scale(0.6);
   transition:
-    opacity var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
-    transform var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized);
+    opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
+    transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing);
 }
 
 .template-option.is-selected .template-option__check {
@@ -4764,6 +4779,24 @@ body.is-resizing * {
   }
   to {
     transform: translateY(8px) scale(0.94);
+  }
+}
+
+@keyframes drawer-move-in {
+  from {
+    transform: translateX(-18px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawer-move-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-14px);
   }
 }
 
@@ -4996,6 +5029,7 @@ body.is-resizing * {
 
   .md-button,
   .md-icon-button,
+  .md-chip,
   .segment .md-icon-button,
   .md-switch__track,
   .md-switch__track::before,
@@ -5026,10 +5060,24 @@ body.is-resizing * {
     transform: none !important;
   }
 
+  .md-floating-toolbar,
+  .md-dialog-scrim,
+  .md-dialog,
+  .md-menu,
+  .md-snackbar,
+  .supporting-scrim,
+  .supporting-drawer {
+    animation: fade-in var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both !important;
+  }
+
+  .md-dialog-scrim.is-closing,
   .md-dialog-scrim.is-closing .md-dialog,
   .md-menu.is-closing,
-  .md-snackbar.is-closing {
-    animation: fade-out var(--md-sys-motion-duration-short3)
-      var(--md-sys-motion-easing-linear) both !important;
+  .md-snackbar.is-closing,
+  .supporting-scrim.is-closing,
+  .supporting-drawer.is-closing {
+    animation: fade-out var(--webyou-motion-effects-fast-duration)
+      var(--webyou-motion-effects-fast-easing) both !important;
   }
 }

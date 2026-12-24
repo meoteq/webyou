@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { MOTION_SPRINGS, motionSpringTokens } from '../../scripts/motion-springs.mjs'
 import { windowColors } from '../../src/shared/theme'
 
 const tokensCss = readFileSync(
@@ -90,6 +91,12 @@ function contrast(foreground: string, background: string): number {
   const a = luminance(hexToRgb(foreground))
   const b = luminance(hexToRgb(background))
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+function linearStops(easing: string): number[] {
+  const match = /^linear\((.+)\)$/.exec(easing)
+  if (!match) throw new Error(`not a linear() easing: ${easing}`)
+  return match[1].split(',').map((stop) => Number.parseFloat(stop.trim().split(/\s+/)[0]))
 }
 
 const light = parseBlock(tokensCss, ':root {')
@@ -207,7 +214,16 @@ describe('standard Material color role pairs', () => {
 })
 
 describe('motion tokens', () => {
-  it('uses the published M3 web motion tokens and app composites', () => {
+  const expectedDurations: Record<string, string> = {
+    'spatial-fast': '230ms',
+    'spatial-default': '320ms',
+    'spatial-slow': '490ms',
+    'effects-fast': '150ms',
+    'effects-default': '240ms',
+    'effects-slow': '330ms'
+  }
+
+  it('uses published M3 web motion tokens and documented spring curves', () => {
     const durations: Record<string, string> = {
       short1: '50ms',
       short2: '100ms',
@@ -259,77 +275,154 @@ describe('motion tokens', () => {
       )
     }
 
-    expect(appRoot['--webyou-motion-morph']).toBe(
-      '350ms cubic-bezier(0.42, 1.67, 0.21, 0.9)'
-    )
-    expect(appRoot['--webyou-motion-switch']).toBe(
-      '75ms cubic-bezier(0.4, 0, 0.2, 1)'
-    )
+    expect(tokensCss).toContain('Web adaptation: the Expressive damping/stiffness tokens sampled')
+    const generated = new Map(motionSpringTokens())
+    for (const [name, duration] of Object.entries(expectedDurations)) {
+      expect(light[`--webyou-motion-${name}-duration`], `${name} duration`).toBe(duration)
+      expect(generated.get(`--webyou-motion-${name}-duration`)).toBe(duration)
+      const easing = light[`--webyou-motion-${name}-easing`]
+      expect(easing, `${name} easing`).toBe(generated.get(`--webyou-motion-${name}-easing`))
+      const [family, speed] = name.split('-')
+      const spring = MOTION_SPRINGS[name]
+      expect(Number(light[`--md-sys-motion-spring-${speed}-${family}-damping`])).toBe(
+        spring.damping
+      )
+      expect(Number(light[`--md-sys-motion-spring-${speed}-${family}-stiffness`])).toBe(
+        spring.stiffness
+      )
+      const stops = linearStops(easing)
+      expect(stops[0]).toBe(0)
+      expect(stops[stops.length - 1]).toBe(1)
+      expect(stops.every(Number.isFinite)).toBe(true)
+      if (family === 'spatial') {
+        // Underdamped spatial springs carry a light overshoot past the target.
+        expect(Math.max(...stops)).toBeGreaterThan(1)
+      } else {
+        // Critically damped effects springs settle without overshooting.
+        expect(Math.max(...stops)).toBeLessThanOrEqual(1)
+        for (let index = 1; index < stops.length; index += 1) {
+          expect(stops[index], `${name} stop ${index}`).toBeGreaterThanOrEqual(
+            stops[index - 1]
+          )
+        }
+      }
+    }
+    expect(appRoot['--webyou-motion-morph']).toBeUndefined()
+    expect(appRoot['--webyou-motion-switch']).toBeUndefined()
     expect(appRoot['--webyou-motion-spinner-cycle']).toBe('6000ms')
   })
 
-  it('keeps transitions on M3 duration/easing tokens with documented composites', () => {
+  it('keeps spatial and effects transitions on separate spring families', () => {
     const css = stripCssComments(appCss)
     expect(css).not.toMatch(/--md-sys-motion-(?:spatial|effects)-/)
-    const compositeProperties: Record<string, Set<string>> = {
-      'var(--webyou-motion-morph)': new Set(['border-radius']),
-      'var(--webyou-motion-switch)': new Set(['background-color', 'border-color', 'left', 'clip-path'])
-    }
+    expect(css).not.toMatch(/--webyou-motion-(?:morph|switch)/)
+    const spatialProperties = new Set(['transform', 'border-radius', 'clip-path', 'font-size'])
+    const effectsProperties = new Set([
+      'background-color',
+      'border-color',
+      'color',
+      'box-shadow',
+      'opacity',
+      'outline-color'
+    ])
+    const layoutProperties = new Set([
+      'width',
+      'height',
+      'left',
+      'top',
+      'right',
+      'bottom',
+      'margin',
+      'padding'
+    ])
+    const transitionPart =
+      /^([a-z-]+)\s+var\(--webyou-motion-(spatial|effects)-[\w-]+-duration\)\s+var\(--webyou-motion-\2-[\w-]+-easing\)$/
+    const families = new Set<string>()
     const transitions = declarations(css, 'transition')
     expect(transitions.length).toBeGreaterThan(0)
     for (const transition of transitions) {
       if (transition === 'none') continue
       for (const part of splitTopLevel(transition)) {
-        const match =
-          /^([a-z-]+)\s+(var\(--md-sys-motion-duration-[\w-]+\)\s+var\(--md-sys-motion-easing-[\w-]+\)|var\(--webyou-motion-[\w-]+\))$/.exec(
-            part
-          )
+        const match = transitionPart.exec(part)
         expect(match, `unexpected transition: ${part}`).not.toBeNull()
         if (!match) continue
-        const [, property, timing] = match
-        if (timing.startsWith('var(--webyou-motion-')) {
-          expect(
-            compositeProperties[timing]?.has(property),
-            `unexpected composite transition: ${part}`
-          ).toBe(true)
+        const [, property, family] = match
+        families.add(family)
+        expect(layoutProperties.has(property), `layout transition: ${part}`).toBe(false)
+        if (family === 'spatial') {
+          expect(spatialProperties.has(property), `unexpected spatial property: ${part}`).toBe(
+            true
+          )
+        } else {
+          expect(effectsProperties.has(property), `unexpected effects property: ${part}`).toBe(
+            true
+          )
         }
       }
     }
+    expect(families).toEqual(new Set(['spatial', 'effects']))
     for (const delay of declarations(css, 'transition-delay')) {
       expect(delay).toMatch(/^(?:0ms|var\(--[\w-]+\))$/)
     }
   })
 
-  it('keeps animations on M3 motion tokens without vertical squash reveals', () => {
+  it('separates spatial geometry animations from effects fades without squash reveals', () => {
     const css = stripCssComments(appCss)
     const keyframes = new Map<string, Set<string>>()
     for (const match of css.matchAll(/@keyframes\s+([\w-]+)\s*\{([\s\S]*?)\n\}/g)) {
       const properties = new Set(
         Array.from(match[2].matchAll(/([a-z-]+)\s*:/g), (property) => property[1])
       )
+      properties.delete('animation-timing-function')
       keyframes.set(match[1], properties)
     }
-    const animationPart =
-      /^([a-z][\w-]*)\s+(var\(--md-sys-motion-duration-[\w-]+\)|var\(--webyou-motion-spinner-cycle\))\s+var\(--md-sys-motion-easing-[\w-]+\)(?:\s+(infinite))?(?:\s+(both))?$/
+    const springAnimation =
+      /^([a-z][\w-]*)\s+var\(--webyou-motion-(spatial|effects)-[\w-]+-duration\)\s+var\(--webyou-motion-\2-[\w-]+-easing\)(?:\s+(infinite))?(?:\s+(both))?$/
+    const officialAnimation =
+      /^([a-z][\w-]*)\s+var\(--(md-sys-motion-duration-[\w-]+|webyou-motion-spinner-cycle)\)\s+var\(--md-sys-motion-easing-[\w-]+\)(?:\s+(infinite))?(?:\s+(both))?$/
     const seen = new Set<string>()
     const animated = declarations(css, 'animation')
     expect(animated.length).toBeGreaterThan(0)
     for (const animation of animated) {
       if (animation === 'none') continue
       for (const part of splitTopLevel(animation)) {
-        const match = animationPart.exec(part)
-        expect(match, `unexpected animation: ${part}`).not.toBeNull()
-        if (!match) continue
-        const [, name, timing, iteration] = match
+        const springMatch = springAnimation.exec(part)
+        const officialMatch = springMatch ? null : officialAnimation.exec(part)
+        expect(springMatch ?? officialMatch, `unexpected animation: ${part}`).not.toBeNull()
+        if (!springMatch && !officialMatch) continue
+        const name = (springMatch ?? officialMatch)![1]
         seen.add(name)
         const properties = keyframes.get(name)
         expect(properties, `missing keyframes: ${name}`).toBeDefined()
         if (!properties) continue
-        if (name.startsWith('spinner-')) {
-          expect(timing).toContain('--webyou-motion-spinner-cycle')
-          expect(iteration).toBe('infinite')
-        }
         expect(properties.has('height') || properties.has('scaleY'), name).toBe(false)
+        if (springMatch) {
+          const family = springMatch[2]
+          const iteration = springMatch[3]
+          expect(iteration, `${name} should not loop`).toBeUndefined()
+          if (family === 'spatial') {
+            expect(properties.has('transform'), `${name} needs transform`).toBe(true)
+            expect(properties.has('opacity'), `${name} must not fade spatially`).toBe(false)
+          } else {
+            expect(properties.has('opacity'), `${name} needs opacity`).toBe(true)
+            expect(properties.has('transform'), `${name} must not move`).toBe(false)
+          }
+        } else {
+          // Only the documented indeterminate progress indicators keep the
+          // published M3 duration/easing tokens.
+          expect(
+            name.startsWith('spinner-') || name === 'wavy-shift',
+            `official animation token used by ${name}`
+          ).toBe(true)
+          const timing = officialMatch![2]
+          const iteration = officialMatch![3]
+          expect(iteration).toBe('infinite')
+          if (name.startsWith('spinner-')) {
+            expect(timing).toBe('webyou-motion-spinner-cycle')
+          } else {
+            expect(timing).toBe('md-sys-motion-duration-extra-long4')
+          }
+        }
       }
     }
     for (const name of [
@@ -337,6 +430,8 @@ describe('motion tokens', () => {
       'fade-out',
       'dialog-move-in',
       'dialog-move-out',
+      'drawer-move-in',
+      'drawer-move-out',
       'menu-move-in',
       'menu-move-out',
       'snackbar-move-in',
@@ -373,6 +468,36 @@ describe('motion tokens', () => {
     )
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.segmented__button\s*\{[^}]*transform:\s*none !important;/
+    )
+  })
+
+  it('morphs chip corners on the spatial spring and disables motion when reduced', () => {
+    const css = stripCssComments(appCss)
+    const chip = /(?:^|\n)\.md-chip\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(chip, 'transition')).toContain(
+      'border-radius var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing)'
+    )
+
+    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(
+      css
+    )?.[1]
+    expect(reduced).toBeDefined()
+    const noTransition = /([^{}]+)\{\s*transition:\s*none !important;\s*\}/.exec(
+      reduced ?? ''
+    )?.[1]
+    expect(
+      (noTransition ?? '')
+        .split(',')
+        .map((selector) => selector.trim())
+        .filter(Boolean)
+    ).toContain('.md-chip')
+    expect(reduced).toContain('.supporting-drawer')
+    expect(reduced).toContain('.supporting-drawer.is-closing')
+    expect(reduced).toMatch(
+      /\.supporting-drawer\s*\{\s*animation:\s*fade-in var\(--webyou-motion-effects-fast-duration\)\s*var\(--webyou-motion-effects-fast-easing\) both !important;/
+    )
+    expect(reduced).toMatch(
+      /\.supporting-drawer\.is-closing\s*\{\s*animation:\s*fade-out var\(--webyou-motion-effects-fast-duration\)\s*var\(--webyou-motion-effects-fast-easing\) both !important;/
     )
   })
 })

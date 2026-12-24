@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { animateIndicator, type IndicatorRect } from '../lib/motion'
 import { Icon, type IconName } from './Icon'
 
 export interface SegmentedOption<T extends string> {
@@ -33,33 +34,44 @@ export function SegmentedGroup<T extends string>({
   className
 }: SegmentedGroupProps<T>): ReactNode {
   const groupRef = useRef<HTMLDivElement | null>(null)
+  const previousRect = useRef<IndicatorRect | null>(null)
 
-  const measure = useCallback((): void => {
+  const measure = useCallback((animate = false): void => {
     const group = groupRef.current
     const selected = group?.querySelector<HTMLElement>('[data-selected="true"]')
     if (!group || !selected) return
     const groupRect = group.getBoundingClientRect()
     const selectedRect = selected.getBoundingClientRect()
-    group.style.setProperty(
-      '--seg-x',
-      `${selectedRect.left - groupRect.left - group.clientLeft}px`
-    )
-    group.style.setProperty('--seg-w', `${selectedRect.width}px`)
+    const next = {
+      x: selectedRect.left - groupRect.left - group.clientLeft,
+      width: selectedRect.width
+    }
+    group.style.setProperty('--seg-x', `${next.x}px`)
+    group.style.setProperty('--seg-w', `${next.width}px`)
+    const indicator = group.querySelector<HTMLElement>('.segmented__indicator')
+    if (indicator) {
+      if (animate) {
+        animateIndicator(indicator, previousRect.current, next)
+      } else {
+        indicator.getAnimations().forEach((animation) => animation.cancel())
+      }
+    }
+    previousRect.current = next
   }, [])
 
   useLayoutEffect(() => {
-    measure()
+    measure(true)
   }, [measure, value, options.length])
 
   useEffect(() => {
     const group = groupRef.current
     if (!group) return
-    const observer = new ResizeObserver(measure)
+    const observer = new ResizeObserver(() => measure(false))
     observer.observe(group)
     for (const button of group.querySelectorAll<HTMLElement>('button')) {
       observer.observe(button)
     }
-    void document.fonts?.ready.then(measure).catch(() => undefined)
+    void document.fonts?.ready.then(() => measure(false)).catch(() => undefined)
     return () => observer.disconnect()
   }, [measure, options.length])
 

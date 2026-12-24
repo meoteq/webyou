@@ -175,6 +175,112 @@ async function shrinkPreview(page: Page): Promise<void> {
   await page.mouse.up()
 }
 
+interface MotionPerfSample {
+  frames: number[]
+  longTasks: number[]
+}
+
+interface MotionPerfSummary {
+  samples: number
+  averageMs: number
+  p95Ms: number
+  maxMs: number
+  longTasks: number
+  longestTaskMs: number
+}
+
+async function startMotionPerf(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const state = {
+      frames: [] as number[],
+      longTasks: [] as number[],
+      running: true,
+      observer: null as PerformanceObserver | null
+    }
+    ;(window as unknown as { __webyouMotionPerf: typeof state }).__webyouMotionPerf = state
+    let last = performance.now()
+    const tick = (now: number): void => {
+      state.frames.push(now - last)
+      last = now
+      if (state.running) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    try {
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) state.longTasks.push(entry.duration)
+      })
+      observer.observe({ entryTypes: ['longtask'] })
+      state.observer = observer
+    } catch {
+      // longtask entries are Chromium-only; frame intervals still measure.
+    }
+  })
+}
+
+async function stopMotionPerf(page: Page): Promise<MotionPerfSummary> {
+  const sample = await page.evaluate<MotionPerfSample>(() => {
+    const state = (
+      window as unknown as {
+        __webyouMotionPerf: {
+          frames: number[]
+          longTasks: number[]
+          running: boolean
+          observer: PerformanceObserver | null
+        }
+      }
+    ).__webyouMotionPerf
+    state.running = false
+    state.observer?.disconnect()
+    return { frames: state.frames.slice(1), longTasks: state.longTasks }
+  })
+  const sorted = [...sample.frames].sort((a, b) => a - b)
+  const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0
+  return {
+    samples: sorted.length,
+    averageMs: sorted.reduce((sum, value) => sum + value, 0) / Math.max(1, sorted.length),
+    p95Ms: p95,
+    maxMs: sorted[sorted.length - 1] ?? 0,
+    longTasks: sample.longTasks.length,
+    longestTaskMs: Math.max(0, ...sample.longTasks)
+  }
+}
+
+/**
+ * Exit overlays keep a short effects fade and a longer spatial move. Once the
+ * fade has finished, the element must still be mounted until the move ends so
+ * the exit is not cut off.
+ */
+async function exitSurvivesEffectsFade(
+  page: Page,
+  rootSelector: string,
+  spatialAnimation: string
+): Promise<{ found: boolean; mountedAfterFade: boolean; spatialRunning: boolean }> {
+  return page.evaluate(
+    async ({ rootSelector: selector, spatialAnimation: spatial }) => {
+      const root = document.querySelector<HTMLElement>(selector)
+      const scrim = root?.closest<HTMLElement>('.md-dialog-scrim, .supporting-scrim') ?? root
+      if (!root || !scrim) return { found: false, mountedAfterFade: false, spatialRunning: false }
+      const fade = root
+        .getAnimations()
+        .find((animation) => (animation as CSSAnimation).animationName === 'fade-out')
+      if (!fade) return { found: false, mountedAfterFade: false, spatialRunning: false }
+      await fade.finished.catch(() => undefined)
+      return {
+        found: true,
+        mountedAfterFade: root.isConnected && scrim.isConnected && scrim.classList.contains('is-closing'),
+        spatialRunning: root
+          .getAnimations()
+          .some(
+            (animation) =>
+              (animation as CSSAnimation).animationName === spatial &&
+              animation.playState === 'running'
+          )
+      }
+    },
+    { rootSelector, spatialAnimation }
+  )
+}
+
 test('creates a site from a template and updates the live preview', async () => {
   const session = await launch()
   try {
@@ -350,6 +456,227 @@ test('moves the connected button group indicator and squeezes neighbours', async
       .not.toBe('none')
     await page.mouse.up()
     await expect(tablet).toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    await close(session)
+  }
+})
+
+test('animates overlays on spatial/effects springs and respects reduced motion', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-motion-overlays')
+    await expect(page.locator('.md-dialog-scrim')).toHaveCount(0)
+
+    await page.locator('.rail__footer .rail__item').click()
+    const dialog = page.locator('.md-dialog')
+    await expect(dialog).toBeVisible()
+    const dialogMotion = await dialog.evaluate((element) => {
+      const style = getComputedStyle(element)
+      const scrim = getComputedStyle(element.closest('.md-dialog-scrim') as HTMLElement)
+      return {
+        animationName: style.animationName,
+        animationDuration: style.animationDuration,
+        scrimName: scrim.animationName,
+        scrimDuration: scrim.animationDuration,
+        easing: style.getPropertyValue('--webyou-motion-spatial-default-easing').trim()
+      }
+    })
+    expect(dialogMotion.animationName.split(',').map((name) => name.trim())).toEqual([
+      'fade-in',
+      'dialog-move-in'
+    ])
+    expect(dialogMotion.animationDuration.replace(/\s/g, '').split(',')).toEqual([
+      '0.24s',
+      '0.32s'
+    ])
+    expect(dialogMotion.scrimName).toBe('fade-in')
+    expect(dialogMotion.scrimDuration).toBe('0.24s')
+    expect(dialogMotion.easing.startsWith('linear(')).toBe(true)
+
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.md-dialog-scrim.is-closing')).toHaveCount(1)
+    const dialogExit = await exitSurvivesEffectsFade(page, '.md-dialog', 'dialog-move-out')
+    expect(dialogExit.found).toBe(true)
+    expect(dialogExit.mountedAfterFade).toBe(true)
+    expect(dialogExit.spatialRunning).toBe(true)
+    await expect(page.locator('.md-dialog-scrim')).toHaveCount(0)
+
+    const editor = page.locator('.cm-content')
+    await editor.click({ button: 'right' })
+    await expect(page.getByRole('menu', { name: 'Text actions' })).toBeVisible()
+    const menuMotion = await page.locator('.md-menu').evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        animationName: style.animationName,
+        animationDuration: style.animationDuration
+      }
+    })
+    expect(menuMotion.animationName.split(',').map((name) => name.trim())).toEqual([
+      'fade-in',
+      'menu-move-in'
+    ])
+    expect(menuMotion.animationDuration.replace(/\s/g, '').split(',')).toEqual([
+      '0.15s',
+      '0.32s'
+    ])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.md-menu.is-closing')).toHaveCount(1)
+    const menuExit = await exitSurvivesEffectsFade(page, '.md-menu', 'menu-move-out')
+    expect(menuExit.found).toBe(true)
+    expect(menuExit.mountedAfterFade).toBe(true)
+    expect(menuExit.spatialRunning).toBe(true)
+    await expect(page.locator('.md-menu')).toHaveCount(0)
+
+    await setWindowSize(session, 900, 700)
+    await expect(page.locator('.workspace')).toHaveAttribute('data-window-class', 'compact')
+    await page.locator('.rail__item').first().click()
+    const drawer = page.locator('.supporting-drawer')
+    await expect(drawer).toBeVisible()
+    const drawerMotion = await drawer.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        animationName: style.animationName,
+        animationDuration: style.animationDuration
+      }
+    })
+    expect(drawerMotion.animationName.split(',').map((name) => name.trim())).toEqual([
+      'fade-in',
+      'drawer-move-in'
+    ])
+    expect(drawerMotion.animationDuration.replace(/\s/g, '').split(',')).toEqual([
+      '0.15s',
+      '0.32s'
+    ])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.supporting-drawer.is-closing')).toHaveCount(1)
+    const drawerExit = await exitSurvivesEffectsFade(page, '.supporting-drawer', 'drawer-move-out')
+    expect(drawerExit.found).toBe(true)
+    expect(drawerExit.mountedAfterFade).toBe(true)
+    expect(drawerExit.spatialRunning).toBe(true)
+    await expect(page.locator('.supporting-drawer')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Phone', exact: true }).click()
+    const indicatorMotion = await page
+      .locator('.preview-pane .segmented__indicator')
+      .evaluate((element) => {
+        const animation = element.getAnimations()[0]
+        const timing = animation?.effect?.getTiming()
+        return {
+          running: animation?.playState === 'running',
+          easing: timing?.easing,
+          duration: timing?.duration
+        }
+      })
+    expect(indicatorMotion.running).toBe(true)
+    expect(indicatorMotion.easing.startsWith('linear(')).toBe(true)
+    expect(indicatorMotion.duration).toBe(320)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.locator('.rail__footer .rail__item').click()
+    await expect(page.locator('.md-dialog')).toBeVisible()
+    const reducedDialog = await page.locator('.md-dialog').evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        animationName: style.animationName,
+        animationDuration: style.animationDuration
+      }
+    })
+    expect(reducedDialog).toEqual({ animationName: 'fade-in', animationDuration: '0.15s' })
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.md-dialog-scrim.is-closing')).toHaveCount(1)
+    const reducedClose = await page.locator('.md-dialog').evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { animationName: style.animationName, animationDuration: style.animationDuration }
+    })
+    expect(reducedClose).toEqual({ animationName: 'fade-out', animationDuration: '0.15s' })
+    await expect(page.locator('.md-dialog-scrim')).toHaveCount(0)
+
+    await page.locator('.rail__item').first().click()
+    await expect(page.locator('.supporting-drawer')).toBeVisible()
+    const reducedDrawer = await page.locator('.supporting-drawer').evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { animationName: style.animationName, animationDuration: style.animationDuration }
+    })
+    expect(reducedDrawer).toEqual({ animationName: 'fade-in', animationDuration: '0.15s' })
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.supporting-drawer')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Tablet', exact: true }).click()
+    const indicatorAnimations = await page
+      .locator('.preview-pane .segmented__indicator')
+      .evaluate((element) => element.getAnimations().length)
+    expect(indicatorAnimations).toBe(0)
+  } finally {
+    await close(session)
+  }
+})
+
+test('keeps frame pacing while CodeMirror types during spring motion', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-motion-perf')
+    const editor = page.locator('.cm-content')
+    await editor.click()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.type('warmup ', { delay: 8 })
+    await page.waitForTimeout(400)
+
+    await startMotionPerf(page)
+    await page.evaluate(() => {
+      let index = 0
+      const view = window as unknown as { __webyouMorphTimer?: number }
+      view.__webyouMorphTimer = window.setInterval(() => {
+        const buttons = Array.from(
+          document.querySelectorAll<HTMLButtonElement>('.preview-pane .segmented__button')
+        )
+        buttons[index % buttons.length]?.click()
+        index += 1
+      }, 140)
+    })
+    await page.keyboard.type('MOTION-PERF '.repeat(10), { delay: 12 })
+    await page.evaluate(() => {
+      const view = window as unknown as { __webyouMorphTimer?: number }
+      if (view.__webyouMorphTimer) window.clearInterval(view.__webyouMorphTimer)
+    })
+
+    await page.evaluate(() =>
+      document.querySelector<HTMLElement>('.rail__footer .rail__item')?.click()
+    )
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.waitForTimeout(80)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.md-dialog-scrim.is-closing')).toHaveCount(1)
+    await editor.focus()
+    await page.keyboard.type('during-dialog-close ', { delay: 14 })
+    await expect(page.locator('.md-dialog-scrim')).toHaveCount(0)
+
+    await editor.click({ button: 'right' })
+    await expect(page.getByRole('menu', { name: 'Text actions' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.md-menu.is-closing')).toHaveCount(1)
+    await editor.focus()
+    await page.keyboard.type('during-menu-close ', { delay: 14 })
+    await expect(page.locator('.md-menu')).toHaveCount(0)
+
+    await setWindowSize(session, 900, 700)
+    await expect(page.locator('.workspace')).toHaveAttribute('data-window-class', 'compact')
+    await page.locator('.rail__item').first().click()
+    await expect(page.locator('.supporting-drawer')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.supporting-drawer.is-closing')).toHaveCount(1)
+    await editor.focus()
+    await page.keyboard.type('during-drawer-close ', { delay: 14 })
+    await expect(page.locator('.supporting-drawer')).toHaveCount(0)
+
+    const summary = await stopMotionPerf(page)
+    console.log('motion perf', JSON.stringify(summary))
+    expect(summary.samples).toBeGreaterThan(30)
+    expect(summary.averageMs).toBeLessThan(28)
+    expect(summary.p95Ms).toBeLessThan(50)
+    expect(summary.maxMs).toBeLessThan(120)
+    expect(summary.longestTaskMs).toBeLessThan(150)
   } finally {
     await close(session)
   }

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from './Button'
 import { useTranslation } from 'react-i18next'
+import { isExitAnimationEnd } from '../lib/motion'
 import { useExitPresence } from '../lib/useExitPresence'
 
 interface DialogProps {
@@ -90,13 +91,7 @@ export function Dialog({
         tabIndex={-1}
         className={`md-dialog md-dialog--${size}`}
         onAnimationEnd={(event) => {
-          if (
-            closing &&
-            event.target === event.currentTarget &&
-            (event.animationName === 'dialog-move-out' || event.animationName === 'fade-out')
-          ) {
-            finish()
-          }
+          if (closing && isExitAnimationEnd(event, 'dialog-move-out')) finish()
         }}
       >
         <div className="md-dialog__header">

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isExitAnimationEnd } from '../lib/motion'
 import { Icon, type IconName } from './Icon'
 
 interface SnackbarProps {
@@ -31,13 +32,7 @@ export function Snackbar({
       aria-live="polite"
       aria-hidden={closing || undefined}
       onAnimationEnd={(event) => {
-        if (
-          closing &&
-          event.target === event.currentTarget &&
-          (event.animationName === 'snackbar-move-out' || event.animationName === 'fade-out')
-        ) {
-          onExited?.()
-        }
+        if (closing && isExitAnimationEnd(event, 'snackbar-move-out')) onExited?.()
       }}
     >
       <Icon name={kind === 'error' ? 'alert' : kind === 'success' ? 'check' : 'info'} size={24} />
