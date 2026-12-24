@@ -225,6 +225,17 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   The constant exists in `src/main` and in the `.app-bar` CSS; change both
   together. The app bar reserves 152 px on the right for Windows window
   controls.
+- The minimum window size is 800×560. `@shared/layout` defines
+  `COMPACT_MAX_WIDTH = 1039` and `MEDIUM_MAX_WIDTH = 1179`. At compact widths
+  the files tree becomes a modal supporting drawer and the tag shelf opens
+  from the rail; editor/preview split state and open tabs survive resizing.
+  Keep the `max-width: 1039px` CSS breakpoint in sync with the constant.
+- Panels are separated with tonal `surfaceContainer*` roles, not structural
+  1 px borders or dividers. Nested containers keep concentric radii (pane
+  20 px, editor canvas 12 px after an 8 px inset; preview stage 8 px, device
+  16 px, frame 8 px). Dense desktop controls keep a 32 px visual and a 40 px
+  hit target (`::before`), with enough gap that expanded hit areas do not
+  overlap.
 - The native window frame follows the app theme, not the OS theme. Main sets
   `nativeTheme.themeSource` from settings at startup and on every settings
   change, and receives overlay colors from the renderer via
@@ -278,6 +289,8 @@ E2E specifics:
 
 - Run the spec as a file: `npx playwright test app.spec.ts`.
 - Workers are 1; localStorage is cleared between scenarios.
+- `launch()` pins the default 1460×940 window after mapping so tiling window
+  managers cannot change the initial layout class.
 - Traces and screenshots are saved on failure.
 
 Do not hardcode test counts in documentation; read them from the test output.

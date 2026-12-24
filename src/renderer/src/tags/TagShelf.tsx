@@ -6,7 +6,7 @@ import { TagFormDialog } from './TagFormDialog'
 import { TAG_CATALOG, TAG_GROUPS, type TagDefinition, type TagGroup } from './catalog'
 import { useApp } from '../state/AppContext'
 
-export function TagShelf(): ReactNode {
+export function TagShelf({ onClose }: { onClose?: () => void }): ReactNode {
   const { t } = useTranslation()
   const { activeTab, editorRef, setPanel, showToast } = useApp()
   const [group, setGroup] = useState<TagGroup>('structure')
@@ -51,7 +51,7 @@ export function TagShelf(): ReactNode {
           icon="chevronDown"
           label={t('actions.close')}
           dense
-          onClick={() => setPanel('tags', false)}
+          onClick={() => (onClose ? onClose() : setPanel('tags', false))}
         />
       </div>
 

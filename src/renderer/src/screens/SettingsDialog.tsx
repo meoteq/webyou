@@ -129,8 +129,6 @@ export function SettingsDialog(): ReactNode {
           </div>
         </section>
 
-        <div className="settings-divider" />
-
         <section className="settings-section">
           <h3 className="settings-section__title">{t('settings.editor')}</h3>
 
@@ -202,8 +200,6 @@ export function SettingsDialog(): ReactNode {
             </div>
           </div>
         </section>
-
-        <div className="settings-divider" />
 
         <section className="settings-section">
           <h3 className="settings-section__title">{t('settings.about')}</h3>

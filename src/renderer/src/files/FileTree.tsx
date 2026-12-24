@@ -52,7 +52,7 @@ interface NameDialogState {
   kind: 'file' | 'directory'
 }
 
-export function FileTree(): ReactNode {
+export function FileTree({ onClose }: { onClose?: () => void }): ReactNode {
   const { t } = useTranslation()
   const {
     tree,
@@ -148,13 +148,20 @@ export function FileTree(): ReactNode {
     ]
   }
 
+  // In the compact supporting drawer, opening a file is the navigate-to-detail
+  // step, so the drawer dismisses and returns focus to its rail toggle.
+  const openNode = (target: string): void => {
+    void openFile(target)
+    onClose?.()
+  }
+
   const handleMenu = (id: string): void => {
     if (!menu) return
     const node = menu.node
     setMenu(null)
     switch (id) {
       case 'open':
-        void openFile(node.path)
+        openNode(node.path)
         break
       case 'new-file':
         setNameDialog({ parent: node.path, kind: 'file' })
@@ -280,13 +287,13 @@ export function FileTree(): ReactNode {
             style={{ '--tree-depth': depth } as CSSProperties}
             onClick={() => {
               if (isDirectory) toggleDirectory(node.path)
-              else void openFile(node.path)
+              else openNode(node.path)
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault()
                 if (isDirectory) toggleDirectory(node.path)
-                else void openFile(node.path)
+                else openNode(node.path)
               }
             }}
             onContextMenu={(event) => openMenu(event, node)}
@@ -365,7 +372,7 @@ export function FileTree(): ReactNode {
             label={t('actions.close')}
             dense
             tooltipSide="left"
-            onClick={() => setPanel('tree', false)}
+            onClick={() => (onClose ? onClose() : setPanel('tree', false))}
           />
         </div>
       </div>

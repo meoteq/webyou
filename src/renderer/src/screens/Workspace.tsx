@@ -7,11 +7,13 @@ import {
   useState
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { flushSync } from 'react-dom'
 import {
   DEFAULT_SPLIT_RATIO,
   isEditorCollapsed,
   snapSplitRatio,
-  splitRatioLimits
+  splitRatioLimits,
+  windowClassFor
 } from '@shared/layout'
 import { Brand } from '../components/Brand'
 import { IconButton } from '../components/Button'
@@ -61,6 +63,84 @@ export function Workspace(): ReactNode {
   const splitRef = useRef<HTMLDivElement | null>(null)
   const lastPress = useRef({ time: 0, moved: false })
   const [panesWidth, setPanesWidth] = useState(0)
+  const [windowClass, setWindowClass] = useState(() => windowClassFor(window.innerWidth))
+  const compact = windowClass === 'compact'
+  const [compactTreeOpen, setCompactTreeOpen] = useState(false)
+  const [compactTagsOpen, setCompactTagsOpen] = useState(false)
+  const treeToggleRef = useRef<HTMLButtonElement | null>(null)
+  const drawerRef = useRef<HTMLDivElement | null>(null)
+  const previousClass = useRef(windowClass)
+
+  useEffect(() => {
+    const onResize = (): void => {
+      const next = windowClassFor(window.innerWidth)
+      // Commit the class before layout observers run, otherwise the tree is
+      // still mounted while compact CSS shrinks the split container and the
+      // splitter effect mistakes the intermediate width for a real collapse.
+      flushSync(() => setWindowClass(next))
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  // Entering or leaving the compact class auto-collapses the supporting
+  // panes while keeping the persisted desktop preferences for when the
+  // window widens again.
+  useEffect(() => {
+    if (previousClass.current === windowClass) return
+    previousClass.current = windowClass
+    setCompactTreeOpen(false)
+    setCompactTagsOpen(false)
+  }, [windowClass])
+
+  const closeTreeOverlay = (): void => {
+    setCompactTreeOpen(false)
+    treeToggleRef.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!compact || !compactTreeOpen) return
+    const drawer = drawerRef.current
+    drawer?.focus()
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setCompactTreeOpen(false)
+        treeToggleRef.current?.focus()
+        return
+      }
+      if (event.key !== 'Tab' || !drawer) return
+      const focusable = Array.from(
+        drawer.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getClientRects().length > 0)
+      if (focusable.length === 0) {
+        event.preventDefault()
+        drawer.focus()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+      if (active !== drawer && (!active || !drawer.contains(active))) {
+        event.preventDefault()
+        first.focus()
+        return
+      }
+      if (event.shiftKey) {
+        if (active === first || active === drawer) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [compact, compactTreeOpen])
 
   useEffect(() => {
     const node = splitRef.current
@@ -75,11 +155,19 @@ export function Workspace(): ReactNode {
   }, [])
 
   // A stored ratio that is too narrow for the current window collapses, so the
-  // editor is never left in the clipped 100–319 px range after a resize.
+  // editor is never left in the clipped 100–319 px range after a resize. Wait
+  // for the next frame and re-measure the live DOM: a window-class change swaps
+  // the tree and spacing in one commit, and the ResizeObserver can observe the
+  // intermediate frame where the desktop tree is still mounted in compact CSS.
   useEffect(() => {
     if (panesWidth <= 0) return
-    const snapped = snapSplitRatio(splitRatio, panesWidth)
-    if (snapped !== splitRatio) setSplitRatio(snapped)
+    const frame = window.requestAnimationFrame(() => {
+      const width = splitRef.current?.getBoundingClientRect().width ?? panesWidth
+      if (width <= 0) return
+      const snapped = snapSplitRatio(splitRatio, width)
+      if (snapped !== splitRatio) setSplitRatio(snapped)
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [panesWidth, splitRatio, setSplitRatio])
 
   useEffect(() => {
@@ -170,6 +258,37 @@ export function Workspace(): ReactNode {
 
   const editorCollapsed = showPreview && isEditorCollapsed(splitRatio, panesWidth)
   const errorCount = problems.filter((problem) => problem.severity === 'error').length
+  const tagsVisible = compact ? compactTagsOpen : showTags
+
+  const panelActive = (id: RailItem['id']): boolean => {
+    if (compact) {
+      if (id === 'tree') return compactTreeOpen
+      if (id === 'tags') return compactTagsOpen
+    }
+    return id === 'problems'
+      ? showProblems
+      : id === 'tree'
+        ? showTree
+        : id === 'tags'
+          ? showTags
+          : showPreview
+  }
+
+  const toggleRailPanel = (id: RailItem['id']): void => {
+    if (compact && id === 'tree') {
+      if (!compactTreeOpen) setCompactTagsOpen(false)
+      setCompactTreeOpen(!compactTreeOpen)
+      return
+    }
+    if (compact) {
+      if (compactTreeOpen) setCompactTreeOpen(false)
+      if (id === 'tags') {
+        setCompactTagsOpen(!compactTagsOpen)
+        return
+      }
+    }
+    togglePanel(id)
+  }
 
   const serverLabel =
     server.state === 'starting'
@@ -206,7 +325,7 @@ export function Workspace(): ReactNode {
   )
 
   return (
-    <div className="workspace">
+    <div className="workspace" data-window-class={windowClass}>
       <header className="app-bar">
         <Brand />
         <div className="app-bar__project">
@@ -277,21 +396,15 @@ export function Workspace(): ReactNode {
         <nav className="rail" aria-label={t('workspace.files')}>
           <div className="rail__items">
             {RAIL_ITEMS.map((item) => {
-              const active =
-                item.id === 'problems'
-                  ? showProblems
-                  : item.id === 'tree'
-                    ? showTree
-                    : item.id === 'tags'
-                      ? showTags
-                      : showPreview
+              const active = panelActive(item.id)
               return (
                 <button
                   key={item.id}
+                  ref={item.id === 'tree' ? treeToggleRef : undefined}
                   type="button"
                   className={`rail__item${active ? ' is-active' : ''}`}
                   aria-pressed={active}
-                  onClick={() => togglePanel(item.id)}
+                  onClick={() => toggleRailPanel(item.id)}
                 >
                   <span className="rail__item-content">
                     <span className="rail__indicator">
@@ -327,7 +440,7 @@ export function Workspace(): ReactNode {
 
         <div className="workspace__content">
           <div className="workspace__split">
-            {showTree ? <FileTree /> : null}
+            {!compact && showTree ? <FileTree /> : null}
 
             <div className="workspace__panes" ref={splitRef}>
               <div
@@ -344,7 +457,9 @@ export function Workspace(): ReactNode {
                     : undefined
                 }
               >
-                {showTags ? <TagShelf /> : null}
+                {tagsVisible ? (
+                  <TagShelf onClose={compact ? () => setCompactTagsOpen(false) : undefined} />
+                ) : null}
                 <EditorPane />
               </div>
 
@@ -373,6 +488,26 @@ export function Workspace(): ReactNode {
           </div>
 
           <ProblemsPanel />
+
+          {compact && compactTreeOpen ? (
+            <>
+              <div
+                className="supporting-scrim"
+                aria-hidden="true"
+                onClick={closeTreeOverlay}
+              />
+              <div
+                className="supporting-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('workspace.files')}
+                tabIndex={-1}
+                ref={drawerRef}
+              >
+                <FileTree onClose={closeTreeOverlay} />
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

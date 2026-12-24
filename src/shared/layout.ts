@@ -9,6 +9,26 @@
 
 export const DEFAULT_SPLIT_RATIO = 0.52
 
+/**
+ * Workspace window size classes. Breakpoints are tied to the content minimums
+ * of the desktop layout, not to device labels. Below 1040px the files tree can
+ * no longer sit beside a readable 320px editor and 220px preview at the
+ * default split, so it moves into a supporting drawer. Below 1180px the window
+ * is medium (the start screen hero stacks and the project path hides).
+ */
+export const COMPACT_MAX_WIDTH = 1039
+export const MEDIUM_MAX_WIDTH = 1179
+
+export type WindowClass = 'compact' | 'medium' | 'expanded'
+
+/** Classifies a window width into compact, medium, or expanded. */
+export function windowClassFor(width: number): WindowClass {
+  if (!Number.isFinite(width) || width <= 0) return 'expanded'
+  if (width <= COMPACT_MAX_WIDTH) return 'compact'
+  if (width <= MEDIUM_MAX_WIDTH) return 'medium'
+  return 'expanded'
+}
+
 /** The preview never becomes narrower than this. */
 export const MIN_PREVIEW_WIDTH = 220
 

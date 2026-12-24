@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   clampRatio,
   clampSplitRatio,
+  COMPACT_MAX_WIDTH,
   DEFAULT_SPLIT_RATIO,
   EDITOR_HIDE_WIDTH,
   isEditorCollapsed,
+  MEDIUM_MAX_WIDTH,
   MIN_EDITOR_WIDTH,
   MIN_PREVIEW_WIDTH,
   snapSplitRatio,
-  splitRatioLimits
+  splitRatioLimits,
+  windowClassFor
 } from '@shared/layout'
 
 describe('clampRatio', () => {
@@ -25,6 +28,24 @@ describe('clampRatio', () => {
   it('falls back to the default for non-finite input', () => {
     expect(clampRatio(Number.NaN)).toBe(DEFAULT_SPLIT_RATIO)
     expect(clampRatio(Number.POSITIVE_INFINITY)).toBe(DEFAULT_SPLIT_RATIO)
+  })
+})
+
+describe('windowClassFor', () => {
+  it('classifies compact, medium, and expanded widths', () => {
+    expect(windowClassFor(800)).toBe('compact')
+    expect(windowClassFor(1080)).toBe('medium')
+    expect(windowClassFor(COMPACT_MAX_WIDTH)).toBe('compact')
+    expect(windowClassFor(COMPACT_MAX_WIDTH + 1)).toBe('medium')
+    expect(windowClassFor(MEDIUM_MAX_WIDTH)).toBe('medium')
+    expect(windowClassFor(MEDIUM_MAX_WIDTH + 1)).toBe('expanded')
+    expect(windowClassFor(1460)).toBe('expanded')
+  })
+
+  it('treats an unknown width as expanded', () => {
+    expect(windowClassFor(0)).toBe('expanded')
+    expect(windowClassFor(Number.NaN)).toBe('expanded')
+    expect(windowClassFor(Number.POSITIVE_INFINITY)).toBe('expanded')
   })
 })
 

@@ -31,6 +31,13 @@ async function launch(): Promise<Session> {
   const page = await app.firstWindow()
   page.on('pageerror', (error) => console.error('[renderer]', error))
   await page.waitForSelector('.start-screen')
+  // Some Linux window managers tile new windows to the work area after they
+  // are mapped. Pin the app's default size so layout scenarios start from the
+  // same 1460×940 desktop class everywhere.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setBounds({ width: 1460, height: 940 })
+  })
+  await page.waitForFunction(() => window.innerWidth === 1460).catch(() => undefined)
   await page.evaluate(() => localStorage.clear())
   await page.evaluate(async () => {
     const api = (window as unknown as { webyou: { settings: { set: (patch: object) => Promise<unknown> } } }).webyou
@@ -810,6 +817,70 @@ test('keeps phone and tablet previews distinct at the minimum window size', asyn
   }
 })
 
+test('adapts supporting panes in a compact window without losing state', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-adaptive')
+    await expect(page.locator('.workspace')).toHaveAttribute('data-window-class', 'expanded')
+    await expect(page.locator('.workspace__split > .tree-pane')).toBeVisible()
+    await expect(page.locator('.tag-shelf')).toBeVisible()
+    const activeTab = await page.locator('[role="tab"][aria-selected="true"]').textContent()
+
+    await setWindowSize(session, 1080, 680)
+    await expect(page.locator('.workspace')).toHaveAttribute('data-window-class', 'medium')
+    await expect(page.locator('.workspace__split > .tree-pane')).toBeVisible()
+
+    await setWindowSize(session, 820, 600)
+    await expect(page.locator('.workspace')).toHaveAttribute('data-window-class', 'compact')
+    // Supporting panes collapse out of the primary editor/preview workflow.
+    await expect(page.locator('.workspace__split > .tree-pane')).toHaveCount(0)
+    await expect(page.locator('.tag-shelf')).toHaveCount(0)
+    await expect(page.locator('.editor-pane')).toBeVisible()
+    await expect(page.locator('.preview-pane')).toBeVisible()
+    await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText(activeTab ?? '')
+
+    // The rail opens the files tree as a modal supporting drawer; Escape
+    // closes it and returns focus to the rail toggle.
+    const filesToggle = page.locator('.rail__item', { hasText: 'Files' })
+    await filesToggle.click()
+    const drawer = page.locator('.supporting-drawer')
+    await expect(drawer).toBeVisible()
+    await expect(drawer.locator('.tree-pane')).toBeVisible()
+    await expect(page.locator('.supporting-scrim')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(drawer).toHaveCount(0)
+    await expect(filesToggle).toBeFocused()
+
+    // A scrim click also dismisses the drawer.
+    await filesToggle.click()
+    await expect(drawer).toBeVisible()
+    await page.locator('.supporting-scrim').click({ position: { x: 400, y: 80 } })
+    await expect(drawer).toHaveCount(0)
+
+    // Opening a file from the drawer navigates to the detail (editor) view
+    // and dismisses the supporting drawer.
+    await filesToggle.click()
+    await expect(drawer).toBeVisible()
+    await drawer.locator('.tree-row', { hasText: 'index.html' }).click()
+    await expect(drawer).toHaveCount(0)
+    await expect(filesToggle).toBeFocused()
+
+    // The tag shelf is a supporting pane too and can still be summoned.
+    await page.locator('.rail__item', { hasText: 'Tags' }).click()
+    await expect(page.locator('.tag-shelf')).toBeVisible()
+
+    // Widening restores the persisted desktop layout and keeps the open tab.
+    await setWindowSize(session, 1460, 940)
+    await expect(page.locator('.workspace')).toHaveAttribute('data-window-class', 'expanded')
+    await expect(page.locator('.workspace__split > .tree-pane')).toBeVisible()
+    await expect(page.locator('.tag-shelf')).toBeVisible()
+    await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText(activeTab ?? '')
+  } finally {
+    await close(session)
+  }
+})
+
 test('snaps the tab strip so no half tab remains on the left', async () => {
   const session = await launch()
   const { page, projectsDir } = session
@@ -988,6 +1059,7 @@ test('keeps the files panel actions inside the panel in both languages', async (
     actionsOverflow: number
     count: number
     headingWidth: number
+    titleClipped: boolean
   } | null> =>
     page.evaluate(() => {
       const pane = document.querySelector('.tree-pane')
@@ -1003,13 +1075,18 @@ test('keeps the files panel actions inside the panel in both languages', async (
         const rect = button.getBoundingClientRect()
         return rect.left < paneRect.left - 0.5 || rect.right > paneRect.right + 0.5
       })
+      const title = heading.querySelector('h2')
+      const titleClipped = title
+        ? title.scrollWidth > title.clientWidth + 0.5
+        : true
       return {
         // Tooltips are absolutely positioned and hidden with opacity, so the
         // header's scrollWidth is not a reliable overflow signal.
         outside: outside.length,
         actionsOverflow: actions.getBoundingClientRect().right - (headerRect.right - paddingRight),
         count: buttons.length,
-        headingWidth: heading.getBoundingClientRect().width
+        headingWidth: heading.getBoundingClientRect().width,
+        titleClipped
       }
     })
 
@@ -1020,8 +1097,10 @@ test('keeps the files panel actions inside the panel in both languages', async (
     expect(layout?.outside).toBe(0)
     expect(layout?.actionsOverflow ?? 99).toBeLessThanOrEqual(0.5)
     expect(layout?.headingWidth ?? 0).toBeGreaterThan(30)
+    expect(layout?.titleClipped).toBe(false)
 
-    // The Russian title is wider; it used to push Close out of the pane.
+    // The Russian title is wider; it used to push Close out of the pane and
+    // ellipsize to "Фа…".
     await page.locator('.rail__item').last().click()
     await page.locator('.md-dialog .segmented__button').first().click()
     await page.keyboard.press('Escape')
@@ -1031,6 +1110,7 @@ test('keeps the files panel actions inside the panel in both languages', async (
     expect(layout?.outside).toBe(0)
     expect(layout?.actionsOverflow ?? 99).toBeLessThanOrEqual(0.5)
     expect(layout?.headingWidth ?? 0).toBeGreaterThan(30)
+    expect(layout?.titleClipped).toBe(false)
 
     await setWindowSize(session, 1080, 680)
     await page.waitForTimeout(300)
@@ -1039,6 +1119,7 @@ test('keeps the files panel actions inside the panel in both languages', async (
     expect(layout?.outside).toBe(0)
     expect(layout?.actionsOverflow ?? 99).toBeLessThanOrEqual(0.5)
     expect(layout?.headingWidth ?? 0).toBeGreaterThan(30)
+    expect(layout?.titleClipped).toBe(false)
   } finally {
     await close(session)
   }

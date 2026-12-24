@@ -201,8 +201,8 @@ function createWindow(): void {
   const window = new BrowserWindow({
     width: 1460,
     height: 940,
-    minWidth: 1080,
-    minHeight: 680,
+    minWidth: 800,
+    minHeight: 560,
     show: false,
     backgroundColor: colors.background,
     title: 'WebYou',

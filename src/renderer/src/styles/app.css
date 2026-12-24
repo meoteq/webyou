@@ -614,14 +614,15 @@ button:disabled {
   color: var(--md-sys-color-inverse-on-surface);
 }
 
-/* labs/gb XS icon button: 32px visual size with a 20px icon and a 48px hit
-   area via ::before inset -8px. */
+/* labs/gb XS icon button: 32px visual size with a 20px icon and a 40px
+   desktop hit area via ::before inset -4px. Adjacent dense groups keep an
+   8px gap so the expanded hit areas never overlap. */
 .md-icon-button--dense {
   --md-icon-button-height: 32px;
 }
 
 .md-icon-button--dense::before {
-  inset: -8px;
+  inset: -4px;
 }
 
 .md-icon-button:disabled {
@@ -656,6 +657,7 @@ button:disabled {
    the full corner and secondary-container. labs/gb chips have no shape or
    color transitions; the pressed radius snaps to sm immediately. */
 .md-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -676,6 +678,14 @@ button:disabled {
   user-select: none;
   cursor: pointer;
   box-sizing: border-box;
+}
+
+/* 32px chip visual with a 40px high hit target; chip rows use an 8px gap. */
+.md-chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+  border-radius: inherit;
 }
 
 .md-chip:has(svg) {
@@ -975,6 +985,13 @@ select.md-field__input:disabled {
   flex: 0 0 auto;
   isolation: isolate;
   cursor: pointer;
+}
+
+/* Keep the 32px track visual while giving the label a 40px hit height. */
+.md-switch::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 
 .md-switch input {
@@ -1399,6 +1416,13 @@ select.md-field__input:disabled {
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-high);
+}
+
+/* Icon segments have expanded hit areas, so they need an 8px visual gap to
+   keep those hit areas from overlapping. */
+.segmented:has(.md-icon-button) {
+  gap: var(--webyou-space-3);
+  padding: var(--webyou-space-2);
 }
 
 .segmented__button {
@@ -2162,7 +2186,6 @@ select.md-field__input:disabled {
   height: 64px;
   padding: 0 var(--webyou-window-controls-inset) 0 var(--webyou-space-5);
   background: var(--md-sys-color-surface);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   -webkit-app-region: drag;
 }
 
@@ -2260,7 +2283,6 @@ select.md-field__input:disabled {
   width: min(100%, 460px);
   border-radius: var(--md-sys-shape-xxl);
   background: var(--md-sys-color-surface-container-lowest);
-  border: 1px solid var(--md-sys-color-outline-variant);
   box-shadow: var(--md-sys-elevation-3);
   transform: rotate(-1.6deg);
   overflow: hidden;
@@ -2277,7 +2299,6 @@ select.md-field__input:disabled {
   height: 40px;
   padding: 0 var(--webyou-space-4);
   background: var(--md-sys-color-surface-container-low);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .hero-dot {
@@ -2565,10 +2586,12 @@ select.md-field__input:disabled {
 }
 
 .recent-list {
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-sys-shape-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--webyou-space-2);
+  padding: var(--webyou-space-2);
+  border-radius: var(--md-sys-shape-xl);
   background: var(--md-sys-color-surface-container-low);
-  overflow: hidden;
 }
 
 .recent-row {
@@ -2576,11 +2599,7 @@ select.md-field__input:disabled {
   align-items: center;
   gap: var(--webyou-space-2);
   padding-right: var(--webyou-space-2);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-}
-
-.recent-row:last-child {
-  border-bottom: none;
+  border-radius: var(--md-sys-shape-md);
 }
 
 .recent-row:hover {
@@ -2684,9 +2703,10 @@ select.md-field__input:disabled {
   align-items: center;
   justify-content: space-between;
   gap: var(--webyou-space-5);
-  margin-top: var(--webyou-space-9);
-  padding-top: var(--webyou-space-5);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  margin-top: var(--webyou-space-8);
+  padding: var(--webyou-space-4) var(--webyou-space-5);
+  border-radius: var(--md-sys-shape-lg);
+  background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-label-small-size);
   line-height: var(--md-sys-typescale-label-small-line);
@@ -2715,7 +2735,6 @@ select.md-field__input:disabled {
   flex: 0 0 64px;
   padding: 0 var(--webyou-window-controls-inset) 0 var(--webyou-space-5);
   background: var(--md-sys-color-surface);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   -webkit-app-region: drag;
 }
 
@@ -2877,7 +2896,7 @@ button.status-chip:active:not(:disabled) {
 .app-bar__actions {
   display: flex;
   align-items: center;
-  gap: var(--webyou-space-1);
+  gap: var(--webyou-space-3);
 }
 
 .workspace__body {
@@ -2888,8 +2907,8 @@ button.status-chip:active:not(:disabled) {
 
 /* Navigation rail — material-web labs/gb navrail: 96px width, 40px block
    padding, 64px minimum item height, 56×32 full-radius active indicator that
-   scales in from 50%, label-md base, 24px icon, 16px error badge. The
-   border-right divider is an app-level workspace affordance. */
+   scales in from 50%, label-md base, 24px icon, 16px error badge. Separation
+   from the workspace comes from the tonal surface role, not a rule. */
 .rail {
   display: flex;
   flex-direction: column;
@@ -2898,8 +2917,7 @@ button.status-chip:active:not(:disabled) {
   flex: 0 0 96px;
   padding-block: var(--md-sys-space-500);
   padding-inline: 0;
-  background: var(--md-sys-color-surface);
-  border-right: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .rail__items {
@@ -3082,12 +3100,13 @@ button.status-chip:active:not(:disabled) {
 }
 
 .workspace__content {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: var(--webyou-space-3);
+  padding: var(--webyou-space-4);
 }
 
 .workspace__split {
@@ -3095,6 +3114,42 @@ button.status-chip:active:not(:disabled) {
   flex: 1;
   min-height: 0;
   gap: var(--webyou-space-3);
+}
+
+/* Compact window class: the files tree becomes a modal supporting pane that
+   slides over the editor instead of squeezing the primary workflow. */
+.supporting-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-scrim) calc(var(--webyou-scrim-opacity) * 100%),
+    transparent
+  );
+  animation: fade-in var(--md-sys-motion-duration-short4)
+    var(--md-sys-motion-easing-standard) both;
+}
+
+.supporting-drawer {
+  position: absolute;
+  z-index: 50;
+  top: var(--webyou-space-4);
+  bottom: var(--webyou-space-4);
+  left: var(--webyou-space-4);
+  display: flex;
+  width: min(300px, calc(100% - var(--webyou-space-7)));
+  border-radius: var(--md-sys-shape-xl);
+  box-shadow: var(--md-sys-elevation-3);
+  outline: none;
+  animation: fade-in var(--md-sys-motion-duration-short4)
+    var(--md-sys-motion-easing-standard) both;
+}
+
+.supporting-drawer .tree-pane {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
 }
 
 .workspace__panes {
@@ -3129,13 +3184,24 @@ button.status-chip:active:not(:disabled) {
 
 .splitter {
   position: relative;
-  flex: 0 0 8px;
+  flex: 0 0 var(--webyou-space-4);
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--md-sys-shape-full);
   cursor: col-resize;
   touch-action: none;
+}
+
+/* The visible grab track stays slim, while ::before widens the pointer hit
+   target to the 32px minimum without changing the layout. */
+.splitter::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: var(--webyou-space-8);
+  transform: translateX(-50%);
 }
 
 .splitter:hover,
@@ -3187,7 +3253,6 @@ body.is-resizing * {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-xl);
   background: var(--md-sys-color-surface-container-low);
   overflow: hidden;
@@ -3202,7 +3267,6 @@ body.is-resizing * {
   min-height: 52px;
   min-width: 0;
   padding: 0 var(--webyou-space-3) 0 var(--webyou-space-4);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 /* The heading yields space to the actions instead of pushing them out of the
@@ -3230,10 +3294,11 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 0;
+  gap: var(--webyou-space-3);
 }
 
-/* Five actions plus a title do not fit in the 246 px files pane at 36 px each. */
+/* Five dense actions plus a title do not fit in a 246 px files pane; the
+   pane is 288 px and the buttons keep 8px gaps between 40px hit areas. */
 .pane__actions > .md-icon-button--dense {
   width: 32px;
   height: 32px;
@@ -3242,7 +3307,7 @@ body.is-resizing * {
 /* File tree */
 
 .tree-pane {
-  flex: 0 0 246px;
+  flex: 0 0 288px;
   background: var(--md-sys-color-surface-container-low);
 }
 
@@ -3257,7 +3322,7 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   gap: var(--webyou-space-3);
-  min-height: 32px;
+  min-height: 40px;
   min-width: max-content;
   padding-right: var(--webyou-space-3);
   padding-left: calc(var(--webyou-space-3) + var(--tree-depth, 0) * var(--webyou-tree-indent));
@@ -3425,7 +3490,6 @@ body.is-resizing * {
   flex-direction: column;
   gap: var(--webyou-space-3);
   padding: var(--webyou-space-4);
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-xl);
   background: var(--md-sys-color-surface-container-low);
 }
@@ -3464,6 +3528,7 @@ body.is-resizing * {
 }
 
 .tag-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3504,6 +3569,13 @@ body.is-resizing * {
   );
 }
 
+.tag-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+  border-radius: inherit;
+}
+
 .tag-button__glyph {
   font-family: var(--md-sys-typescale-code);
   font-size: var(--md-sys-typescale-label-small-size);
@@ -3520,7 +3592,7 @@ body.is-resizing * {
 .editor-pane {
   flex: 1;
   min-height: 0;
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .tabstrip {
@@ -3530,8 +3602,7 @@ body.is-resizing * {
   flex: 0 0 auto;
   min-height: 46px;
   padding: 0 var(--webyou-space-3);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-lowest);
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .tabstrip__tabs {
@@ -3558,7 +3629,7 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  height: 33px;
+  height: 40px;
   border-radius: var(--md-sys-shape-md);
   color: var(--md-sys-color-on-surface-variant);
   transition:
@@ -3628,23 +3699,14 @@ body.is-resizing * {
 }
 
 .file-tab__close {
-  position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-right: var(--webyou-space-1);
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: var(--md-sys-shape-full);
   background: transparent;
   color: inherit;
-}
-
-.file-tab__close::before {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
 }
 
 .file-tab__close:hover {
@@ -3691,13 +3753,18 @@ body.is-resizing * {
   white-space: nowrap;
 }
 
+/* The editor canvas is a nested container: the 8px inset inside the 20px
+   pane reduces the concentric corner radius to 12px (CornerMedium). */
 .editor-pane__body {
   flex: 1;
   min-height: 0;
   position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  margin: 0 var(--webyou-space-3) var(--webyou-space-3);
+  border-radius: var(--md-sys-shape-md);
+  background: var(--md-sys-color-surface-container-lowest);
+  overflow: hidden;
 }
 
 .code-editor {
@@ -3712,7 +3779,6 @@ body.is-resizing * {
   gap: var(--webyou-space-4);
   flex: 0 0 auto;
   padding: var(--webyou-space-3) var(--webyou-space-4);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
 }
@@ -3795,11 +3861,10 @@ body.is-resizing * {
 .preview-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--webyou-space-1);
+  gap: var(--webyou-space-3);
   flex: 0 0 auto;
   min-height: 46px;
   padding: 0 var(--webyou-space-3);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .preview-address {
@@ -3857,6 +3922,8 @@ body.is-resizing * {
   min-width: 0;
 }
 
+/* Inset by 12px inside the 20px pane, so the stage uses an 8px concentric
+   corner radius. */
 .preview-stage {
   position: relative;
   display: flex;
@@ -3866,7 +3933,7 @@ body.is-resizing * {
   min-height: 0;
   margin: 0 var(--webyou-space-4) var(--webyou-space-4);
   padding: var(--webyou-space-5);
-  border-radius: var(--md-sys-shape-lg);
+  border-radius: var(--md-sys-shape-sm);
   background-color: var(--md-sys-color-surface-container);
   background-image: radial-gradient(
     color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent) 1px,
@@ -3905,6 +3972,7 @@ body.is-resizing * {
   white-space: nowrap;
 }
 
+/* Bezel: 16px outer radius with 8px padding, so the 8px frame is concentric. */
 .preview-device {
   position: relative;
   display: flex;
@@ -3913,7 +3981,7 @@ body.is-resizing * {
   max-width: 100%;
   max-height: 100%;
   padding: var(--webyou-space-3);
-  border-radius: var(--md-sys-shape-xxl);
+  border-radius: var(--md-sys-shape-lg);
   background: var(--md-sys-color-surface-container-lowest);
   box-shadow: var(--md-sys-elevation-2);
   transition:
@@ -3927,7 +3995,7 @@ body.is-resizing * {
   height: 100%;
   flex: 1;
   border: none;
-  border-radius: var(--md-sys-shape-xl);
+  border-radius: var(--md-sys-shape-sm);
   background: var(--webyou-color-page-canvas);
 }
 
@@ -3937,12 +4005,12 @@ body.is-resizing * {
 
 .preview-stage[data-size='desktop'] .preview-device {
   padding: 0;
-  border-radius: var(--md-sys-shape-lg);
+  border-radius: var(--md-sys-shape-sm);
   box-shadow: none;
 }
 
 .preview-stage[data-size='desktop'] .preview-frame {
-  border-radius: var(--md-sys-shape-lg);
+  border-radius: var(--md-sys-shape-sm);
 }
 
 .preview-failed {
@@ -3976,7 +4044,6 @@ body.is-resizing * {
 .problems-panel {
   flex: 0 0 auto;
   margin-top: var(--webyou-space-3);
-  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-xl);
   background: var(--md-sys-color-surface-container-low);
   overflow: hidden;
@@ -3990,17 +4057,13 @@ body.is-resizing * {
   padding: var(--webyou-space-1) var(--webyou-space-3);
 }
 
-.problems-panel.is-open .problems-panel__header {
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-}
-
 .problems-panel__toggle {
   display: flex;
   align-items: center;
   gap: var(--webyou-space-3);
   flex: 1;
   min-width: 0;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 var(--webyou-space-3);
   border: none;
   border-radius: var(--md-sys-shape-md);
@@ -4078,6 +4141,9 @@ body.is-resizing * {
 
 .problems-panel__body {
   height: 212px;
+  margin: 0 var(--webyou-space-3) var(--webyou-space-3);
+  border-radius: var(--md-sys-shape-md);
+  background: var(--md-sys-color-surface-container-lowest);
   overflow: auto;
   padding: var(--webyou-space-3);
 }
@@ -4217,11 +4283,6 @@ body.is-resizing * {
   font-weight: var(--md-sys-typescale-emphasized-title-small-weight);
   letter-spacing: var(--md-sys-typescale-title-small-tracking);
   color: var(--md-sys-color-primary);
-}
-
-.settings-divider {
-  height: 1px;
-  background: var(--md-sys-color-outline-variant);
 }
 
 .setting-row {
@@ -4759,12 +4820,30 @@ body.is-resizing * {
     display: none;
   }
 
-  .tree-pane {
-    flex-basis: 210px;
-  }
-
   .cursor-position {
     display: none;
+  }
+}
+
+/* Compact window class (matches COMPACT_MAX_WIDTH in shared/layout.ts). */
+@media (max-width: 1039px) {
+  .workspace__content {
+    padding: var(--webyou-space-3);
+  }
+
+  .workspace__panes {
+    gap: var(--webyou-space-3);
+  }
+
+  .app-bar {
+    gap: var(--webyou-space-4);
+  }
+}
+
+/* Short windows trade problems-panel height for editor/preview space. */
+@media (max-height: 640px) {
+  .problems-panel__body {
+    height: 160px;
   }
 }
 
