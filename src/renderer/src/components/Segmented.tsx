@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Icon, type IconName } from './Icon'
+
+export interface SegmentedOption<T extends string> {
+  id: T
+  /** Visible label, also used as the accessible name for icon-only segments. */
+  label: string
+  icon?: IconName
+  iconOnly?: boolean
+}
+
+interface SegmentedGroupProps<T extends string> {
+  value: T
+  options: readonly SegmentedOption<T>[]
+  onChange: (value: T) => void
+  label: string
+  className?: string
+}
+
+/**
+ * Material 3 Expressive connected button group.
+ *
+ * Segments touch inside one pill container. A single measured indicator slides
+ * between segments instead of every button swapping its own background, and
+ * pressing a segment briefly squeezes its neighbours (see app.css) without
+ * shifting the surrounding layout.
+ */
+export function SegmentedGroup<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className
+}: SegmentedGroupProps<T>): ReactNode {
+  const groupRef = useRef<HTMLDivElement | null>(null)
+
+  const measure = useCallback((): void => {
+    const group = groupRef.current
+    const selected = group?.querySelector<HTMLElement>('[data-selected="true"]')
+    if (!group || !selected) return
+    const groupRect = group.getBoundingClientRect()
+    const selectedRect = selected.getBoundingClientRect()
+    group.style.setProperty(
+      '--seg-x',
+      `${selectedRect.left - groupRect.left - group.clientLeft}px`
+    )
+    group.style.setProperty('--seg-w', `${selectedRect.width}px`)
+  }, [])
+
+  useLayoutEffect(() => {
+    measure()
+  }, [measure, value, options.length])
+
+  useEffect(() => {
+    const group = groupRef.current
+    if (!group) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(group)
+    for (const button of group.querySelectorAll<HTMLElement>('button')) {
+      observer.observe(button)
+    }
+    void document.fonts?.ready.then(measure).catch(() => undefined)
+    return () => observer.disconnect()
+  }, [measure, options.length])
+
+  return (
+    <div
+      ref={groupRef}
+      className={`segmented${className ? ` ${className}` : ''}`}
+      role="group"
+      aria-label={label}
+    >
+      <span className="segmented__indicator" aria-hidden="true" />
+      {options.map((option) => {
+        const selected = option.id === value
+        return (
+          <button
+            key={option.id}
+            type="button"
+            className={`segmented__button${option.iconOnly ? ' segmented__button--icon' : ''}${
+              selected ? ' is-selected' : ''
+            }`}
+            aria-label={option.iconOnly ? option.label : undefined}
+            aria-pressed={selected}
+            data-selected={selected || undefined}
+            data-tooltip={option.iconOnly ? option.label : undefined}
+            onClick={() => onChange(option.id)}
+          >
+            {option.icon ? <Icon name={option.icon} size={option.iconOnly ? 20 : 18} /> : null}
+            {option.iconOnly ? null : <span>{option.label}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

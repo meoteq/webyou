@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { errorKey } from '@shared/errors'
 import { buildPreviewUrl } from '@shared/preview'
 import { IconButton } from '../components/Button'
-import { EmptyState, Spinner } from '../components/Feedback'
+import { SegmentedGroup, type SegmentedOption } from '../components/Segmented'
+import { EmptyState, Spinner, WavyProgress } from '../components/Feedback'
 import { Icon } from '../components/Icon'
 import { getApi } from '../lib/api'
 import { useApp } from '../state/AppContext'
@@ -249,19 +250,18 @@ export function PreviewPane(): ReactNode {
           </p>
         </div>
         <div className="pane__actions">
-          <div className="segmented" role="group" aria-label={t('preview.width')}>
-            {(['phone', 'tablet', 'desktop'] as const).map((item) => (
-              <IconButton
-                key={item}
-                icon={item === 'phone' ? 'phone' : item === 'tablet' ? 'tablet' : 'monitor'}
-                label={t(`preview.${item}`)}
-                selected={size === item}
-                selectedIndicator
-                dense
-                onClick={() => setSize(item)}
-              />
-            ))}
-          </div>
+          <SegmentedGroup
+            value={size}
+            label={t('preview.width')}
+            options={
+              [
+                { id: 'phone', label: t('preview.phone'), icon: 'phone', iconOnly: true },
+                { id: 'tablet', label: t('preview.tablet'), icon: 'tablet', iconOnly: true },
+                { id: 'desktop', label: t('preview.desktop'), icon: 'monitor', iconOnly: true }
+              ] satisfies ReadonlyArray<SegmentedOption<ScreenSize>>
+            }
+            onChange={setSize}
+          />
           <IconButton
             icon="panelLeft"
             label={t('actions.close')}
@@ -327,9 +327,13 @@ export function PreviewPane(): ReactNode {
             disabled={installingPhp}
             onClick={() => void installPhp()}
           >
+            {installingPhp ? <Spinner size={14} /> : null}
             {installingPhp ? t('preview.installingPhp') : t('preview.installPhp')}
           </button>
         </div>
+      ) : null}
+      {installingPhp ? (
+        <WavyProgress className="preview-install-progress" label={t('preview.installingPhp')} />
       ) : null}
 
       <div className="preview-stage" data-size={size} ref={stageRef}>
@@ -387,7 +391,7 @@ export function PreviewPane(): ReactNode {
           <div className="preview-placeholder">
             {server.state === 'starting' ? (
               <>
-                <Spinner size={26} />
+                <WavyProgress label={t('workspace.serverStarting')} />
                 <p>{t('workspace.serverStarting')}</p>
               </>
             ) : server.state === 'running' && !previewPath ? (

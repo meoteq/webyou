@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Brand } from './components/Brand'
 import { Dialog } from './components/Dialog'
-import { Spinner, Snackbar } from './components/Feedback'
+import { Snackbar, WavyProgress } from './components/Feedback'
 import { TextContextMenu } from './components/TextContextMenu'
 import { StartScreen } from './screens/StartScreen'
 import { Workspace } from './screens/Workspace'
@@ -14,7 +14,7 @@ function Splash(): ReactNode {
   return (
     <div className="boot-screen">
       <Brand showTagline />
-      <Spinner size={26} />
+      <WavyProgress className="boot-screen__progress" />
     </div>
   )
 }

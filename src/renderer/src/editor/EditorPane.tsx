@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/Feedback'
@@ -67,11 +76,69 @@ export function EditorPane(): ReactNode {
 
   const dirty = activeTab ? activeTab.content !== activeTab.saved : false
 
+  const measureIndicator = useCallback((): void => {
+    const strip = tabStripRef.current
+    if (!strip) return
+    const active = strip.querySelector<HTMLElement>('[data-active="true"]')
+    if (!active) {
+      strip.style.setProperty('--tab-w', '0px')
+      return
+    }
+    strip.style.setProperty('--tab-x', `${active.offsetLeft}px`)
+    strip.style.setProperty('--tab-w', `${active.offsetWidth}px`)
+  }, [])
+
+  useLayoutEffect(() => {
+    measureIndicator()
+  }, [measureIndicator, activePath, tabs.length, dirty])
+
+  useEffect(() => {
+    const strip = tabStripRef.current
+    if (!strip) return
+    const observer = new ResizeObserver(measureIndicator)
+    observer.observe(strip)
+    const active = strip.querySelector<HTMLElement>('[data-active="true"]')
+    if (active) observer.observe(active)
+    return () => observer.disconnect()
+  }, [measureIndicator, activePath, tabs.length, dirty])
+
+  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void => {
+    let target: number
+    switch (event.key) {
+      case 'ArrowRight':
+        target = (index + 1) % tabs.length
+        break
+      case 'ArrowLeft':
+        target = (index - 1 + tabs.length) % tabs.length
+        break
+      case 'Home':
+        target = 0
+        break
+      case 'End':
+        target = tabs.length - 1
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    const next = tabs[target]
+    if (!next) return
+    const buttons = tabStripRef.current?.querySelectorAll<HTMLElement>('.file-tab__main')
+    buttons?.[target]?.focus()
+    if (next.path !== activePath) void openFile(next.path)
+  }
+
   return (
     <section className="pane editor-pane" aria-label={t('workspace.files')}>
       <div className="tabstrip">
-        <div className="tabstrip__tabs" role="tablist" ref={tabStripRef}>
-          {tabs.map((tab) => {
+        <div
+          className="tabstrip__tabs"
+          role="tablist"
+          aria-label={t('editor.tabs')}
+          ref={tabStripRef}
+        >
+          <span className="file-tab-indicator" aria-hidden="true" />
+          {tabs.map((tab, index) => {
             const isActive = tab.path === activePath
             return (
               <div
@@ -85,9 +152,11 @@ export function EditorPane(): ReactNode {
                   type="button"
                   role="tab"
                   aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
                   title={tab.relative}
                   className="file-tab__main"
                   onClick={() => void openFile(tab.path)}
+                  onKeyDown={(event) => onTabKeyDown(event, index)}
                 >
                   <Icon name={tab.binary ? 'image' : 'fileCode'} size={16} />
                   <span className="file-tab__name">{tab.name}</span>

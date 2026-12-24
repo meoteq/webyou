@@ -259,8 +259,26 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - The CodeMirror selection theme must match the base `.cm-selectionLayer`
   structure; otherwise light text becomes unreadable on the light-lavender
   fallback selection in dark mode.
+- Connected button groups use `SegmentedGroup` (`components/Segmented.tsx`):
+  segments touch inside one pill, a single measured indicator slides between
+  them, and pressing a segment squeezes its neighbours with transforms only.
+  Keep `role="group"`, `aria-pressed`, 40 px targets, and the reduced-motion
+  override that disables the squeeze transform.
+- The editor floating toolbar (`CodeEditor`) appears above a non-empty
+  selection without stealing focus on pointer press, runs actions through
+  `ui.edit`, and hides on collapse, blur, scroll out of view, or Escape. It is
+  a `role="toolbar"` labelled with the existing text-menu strings.
+- `WavyProgress` is the indeterminate indicator for waits with unknown
+  duration (boot, server start, PHP install); `Spinner` stays for compact
+  inline loading. Reduced motion renders the full static wave/ring.
 - The tab strip uses `ResizeObserver` so the active tab stays visible after
-  resizing, not only when the active path changes.
+  resizing, not only when the active path changes. Its active pill is a
+  measured `.file-tab-indicator`; tabs use roving `tabIndex` with
+  ArrowLeft/ArrowRight/Home/End, and all-tab close buttons stay reachable.
+- Custom scrollbars keep constant 3 px transparent border geometry so the
+  thumb does not jump on hover/drag; only the role changes from `outline` to
+  `primary`. No unit test may weaken the token/geometry checks in
+  `tests/unit/theme.test.ts`.
 - Dense toolbar buttons keep their hit area on `::before` and their tooltip
   text on `::after`; do not move the hit area back to `::after`.
 
@@ -283,7 +301,8 @@ E2E tests (`tests/e2e/app.spec.ts`) launch the real Electron app with a
 temporary `WEBYOU_DATA_DIR`. They cover templates, editing and preview,
 tag insertion and undo, panel resizing, device widths, language and theme,
 PHP execution and syntax errors, save-on-close, conflicts, external changes,
-renames, deep trees, tab scrolling, title-bar behavior, and context menus.
+renames, deep trees, tab scrolling and keyboard navigation, connected button
+groups, the editor floating toolbar, title-bar behavior, and context menus.
 
 E2E specifics:
 

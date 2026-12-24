@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ThemePreference } from '@shared/types'
 import { Button, IconButton } from '../components/Button'
+import { SegmentedGroup, type SegmentedOption } from '../components/Segmented'
 import { Dialog } from '../components/Dialog'
 import { Icon, type IconName } from '../components/Icon'
 import { Slider } from '../components/Slider'
@@ -12,6 +13,11 @@ const THEMES: { id: ThemePreference; icon: IconName }[] = [
   { id: 'system', icon: 'monitor' },
   { id: 'light', icon: 'sun' },
   { id: 'dark', icon: 'moon' }
+]
+
+const LANGUAGES: readonly SegmentedOption<'ru' | 'en'>[] = [
+  { id: 'ru', label: 'Русский' },
+  { id: 'en', label: 'English' }
 ]
 
 export function SettingsDialog(): ReactNode {
@@ -80,26 +86,13 @@ export function SettingsDialog(): ReactNode {
               <p className="md-title-small">{t('settings.language')}</p>
               <p className="md-body-small">{t('settings.languageHint')}</p>
             </div>
-            <div className="segmented segmented--text" role="group" aria-label={t('settings.language')}>
-              <button
-                type="button"
-                className={`segmented__button${settings.language === 'ru' ? ' is-selected' : ''}`}
-                aria-pressed={settings.language === 'ru'}
-                onClick={() => void updateSettings({ language: 'ru' })}
-              >
-                {settings.language === 'ru' ? <Icon name="check" size={18} /> : null}
-                Русский
-              </button>
-              <button
-                type="button"
-                className={`segmented__button${settings.language === 'en' ? ' is-selected' : ''}`}
-                aria-pressed={settings.language === 'en'}
-                onClick={() => void updateSettings({ language: 'en' })}
-              >
-                {settings.language === 'en' ? <Icon name="check" size={18} /> : null}
-                English
-              </button>
-            </div>
+            <SegmentedGroup
+              className="segmented--text"
+              value={settings.language}
+              label={t('settings.language')}
+              options={LANGUAGES}
+              onChange={(language) => void updateSettings({ language })}
+            />
           </div>
 
           <div className="setting-row setting-row--stack">

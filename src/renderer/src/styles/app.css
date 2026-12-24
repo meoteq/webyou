@@ -110,6 +110,8 @@ button:disabled {
   height: 10px;
 }
 
+/* Scrollbar geometry stays constant across states so the thumb never jumps
+   when it is hovered or dragged; only the M3 role changes. */
 ::-webkit-scrollbar-thumb {
   background: var(--md-sys-color-outline);
   border: 3px solid transparent;
@@ -117,10 +119,11 @@ button:disabled {
   border-radius: var(--md-sys-shape-full);
 }
 
-::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
   background: var(--md-sys-color-primary);
+  border: 3px solid transparent;
   background-clip: content-box;
-  border: 2px solid transparent;
 }
 
 ::-webkit-scrollbar-track,
@@ -1405,27 +1408,38 @@ select.md-field__input:disabled {
   opacity: 0;
 }
 
-/* Segmented control — app-level composition. Labs segmentedbutton defines
-   only the 1px outline segment geometry; there is no labs/gb segmented token
-   set, so this wrapper composes M3 shape, state, and motion tokens. */
+/* Connected button group — M3 Expressive connected groups are defined by their
+   tonal container and shared pill shape, not by an outline stroke. Segments
+   touch inside one pill; a single indicator slides between them. */
 .segmented {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: var(--webyou-space-1);
-  padding: var(--webyou-space-1);
-  border: 1px solid var(--md-sys-color-outline);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border: none;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-high);
 }
 
-/* Icon segments have expanded hit areas, so they need an 8px visual gap to
-   keep those hit areas from overlapping. */
-.segmented:has(.md-icon-button) {
-  gap: var(--webyou-space-3);
-  padding: var(--webyou-space-2);
+.segmented__indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--seg-w, 0px);
+  transform: translateX(var(--seg-x, 0px));
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-secondary-container);
+  pointer-events: none;
+  transition:
+    transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized),
+    width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
 }
 
 .segmented__button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1444,7 +1458,18 @@ select.md-field__input:disabled {
   white-space: nowrap;
   transition:
     background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    transform var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized);
+}
+
+.segmented__button--icon {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+
+.segmented__button:focus-visible {
+  outline-offset: -2px;
 }
 
 .segmented__button:hover:not(:disabled) {
@@ -1461,10 +1486,17 @@ select.md-field__input:disabled {
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-pressed) * 100%),
     transparent
   );
+  transform: scale(1.05);
+}
+
+/* Pressing one segment squeezes its neighbours, the signature connected
+   button group motion. Transforms only affect paint, not layout. */
+.segmented:has(.segmented__button:active:not(:disabled))
+  .segmented__button:not(:active) {
+  transform: scale(0.94);
 }
 
 .segmented__button.is-selected {
-  background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
 
@@ -1472,7 +1504,7 @@ select.md-field__input:disabled {
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-hover) * 100%),
-    var(--md-sys-color-secondary-container)
+    transparent
   );
 }
 
@@ -1480,7 +1512,7 @@ select.md-field__input:disabled {
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-pressed) * 100%),
-    var(--md-sys-color-secondary-container)
+    transparent
   );
 }
 
@@ -1489,42 +1521,6 @@ select.md-field__input:disabled {
     in srgb,
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
     transparent
-  );
-}
-
-.segmented .md-icon-button {
-  --md-icon-button-height: 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--md-sys-shape-full);
-}
-
-.segmented .md-icon-button.is-selected,
-.segmented .md-icon-button[aria-pressed='true'] {
-  border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-
-.segmented .md-icon-button:active:not(:disabled) {
-  border-radius: var(--md-sys-shape-full);
-}
-
-.segmented .md-icon-button.is-selected:hover:not(:disabled),
-.segmented .md-icon-button[aria-pressed='true']:hover:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-hover) * 100%),
-    var(--md-sys-color-secondary-container)
-  );
-}
-
-.segmented .md-icon-button.is-selected:active:not(:disabled),
-.segmented .md-icon-button[aria-pressed='true']:active:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-pressed) * 100%),
-    var(--md-sys-color-secondary-container)
   );
 }
 
@@ -2052,6 +2048,60 @@ select.md-field__input:disabled {
     var(--md-sys-motion-easing-linear) infinite;
 }
 
+/* Floating toolbar — M3 Expressive contextual action surface above a text
+   selection in the editor. It stays out of the focus/selection path: pointer
+   presses never move focus away from CodeMirror. */
+.md-floating-toolbar {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: var(--webyou-space-2);
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--md-sys-elevation-2);
+  transform: translateX(-50%);
+  animation: fade-in var(--md-sys-motion-duration-short3)
+    var(--md-sys-motion-easing-standard) both;
+}
+
+.md-floating-toolbar__button {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Indeterminate wavy linear progress — M3 Expressive wave that travels along
+   a normalized path. The 60/40 dash repeats over pathLength 100, and one
+   animation cycle shifts the pattern by exactly one period. */
+.md-wavy-progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+}
+
+.md-wavy-progress svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.md-wavy-progress path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.md-wavy-progress__track {
+  stroke: var(--md-sys-color-secondary-container);
+}
+
+.md-wavy-progress__wave {
+  stroke: var(--md-sys-color-primary);
+  stroke-dasharray: 60 40;
+  animation: wavy-shift var(--md-sys-motion-duration-extra-long4)
+    var(--md-sys-motion-easing-linear) infinite;
+}
+
 .md-empty {
   display: flex;
   flex-direction: column;
@@ -2118,6 +2168,10 @@ select.md-field__input:disabled {
   max-width: 46ch;
   margin: 0;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.boot-screen__progress {
+  width: 160px;
 }
 
 /* --------------------------------------------------------------------------
@@ -2756,18 +2810,16 @@ select.md-field__input:disabled {
   min-width: 0;
   height: 40px;
   padding: 0 var(--webyou-space-5);
-  border: 1px solid var(--md-sys-color-outline);
+  border: none;
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
-  transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+  transition: background-color var(--md-sys-motion-duration-short3)
+    var(--md-sys-motion-easing-standard);
 }
 
 button.project-chip:hover {
   background: var(--md-sys-color-surface-container-high);
-  border-color: var(--md-sys-color-outline);
 }
 
 button.project-chip:active {
@@ -2782,7 +2834,6 @@ button.project-chip:active {
 .project-chip.is-empty {
   color: var(--md-sys-color-on-surface-variant);
   background: transparent;
-  border-style: dashed;
 }
 
 .project-chip__name {
@@ -3324,6 +3375,7 @@ body.is-resizing * {
   gap: var(--webyou-space-3);
   min-height: 40px;
   min-width: max-content;
+  margin: var(--webyou-space-2) 0;
   padding-right: var(--webyou-space-3);
   padding-left: calc(var(--webyou-space-3) + var(--tree-depth, 0) * var(--webyou-tree-indent));
   border-radius: var(--md-sys-shape-md);
@@ -3625,7 +3677,26 @@ body.is-resizing * {
   flex: 0 0 var(--tab-tail, 0px);
 }
 
+.file-tab-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--tab-w, 0px);
+  height: 40px;
+  margin: auto 0;
+  transform: translateX(var(--tab-x, 0px));
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-primary-container);
+  pointer-events: none;
+  transition:
+    transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized),
+    width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+}
+
 .file-tab {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   flex: 0 0 auto;
@@ -3650,16 +3721,24 @@ body.is-resizing * {
 }
 
 .file-tab.is-active {
-  background: var(--md-sys-color-primary-container);
   border-radius: var(--md-sys-shape-full);
+  background: transparent;
   color: var(--md-sys-color-on-primary-container);
+}
+
+.file-tab.is-active:hover {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-primary-container) calc(var(--md-sys-state-hover) * 100%),
+    transparent
+  );
 }
 
 .file-tab.is-active:active {
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-primary-container) calc(var(--md-sys-state-pressed) * 100%),
-    var(--md-sys-color-primary-container)
+    transparent
   );
 }
 
@@ -3922,6 +4001,10 @@ body.is-resizing * {
   min-width: 0;
 }
 
+.preview-install-progress {
+  margin: 0 var(--webyou-space-4) var(--webyou-space-3);
+}
+
 /* Inset by 12px inside the 20px pane, so the stage uses an 8px concentric
    corner radius. */
 .preview-stage {
@@ -4035,6 +4118,10 @@ body.is-resizing * {
   font-weight: var(--md-sys-typescale-body-small-weight);
   letter-spacing: var(--md-sys-typescale-body-small-tracking);
   text-align: center;
+}
+
+.preview-placeholder .md-wavy-progress {
+  width: 160px;
 }
 
 /* --------------------------------------------------------------------------
@@ -4780,6 +4867,15 @@ body.is-resizing * {
   }
 }
 
+@keyframes wavy-shift {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
 /* --------------------------------------------------------------------------
    Responsive
    -------------------------------------------------------------------------- */
@@ -4914,6 +5010,15 @@ body.is-resizing * {
 
   .md-spinner__arc {
     stroke-dasharray: 78.54 125.66;
+  }
+
+  .md-wavy-progress__wave {
+    animation: none !important;
+    stroke-dasharray: none;
+  }
+
+  .segmented__button {
+    transform: none !important;
   }
 
   .md-dialog-scrim.is-closing .md-dialog,

@@ -87,6 +87,7 @@
     "projectRoot": "Project folder"
   },
   "editor": {
+    "tabs": "Open files",
     "noFile": "No file open",
     "noFileHint": "Pick a file on the left, or create one with the + button.",
     "saved": "Saved",

@@ -73,6 +73,47 @@ export function Spinner({ size = 20, label }: { size?: number; label?: string })
   )
 }
 
+const WAVE_PATH = `M0 6 Q5 1 10 6${Array.from(
+  { length: 23 },
+  (_, index) => ` T${(index + 2) * 10} 6`
+).join('')}`
+
+/**
+ * Material 3 Expressive wavy linear progress indicator for waits whose
+ * duration is unknown. The wave pattern travels along a normalized path, so
+ * the loop is seamless; reduced motion renders the full static wave.
+ */
+export function WavyProgress({
+  label,
+  className
+}: {
+  label?: string
+  className?: string
+}): ReactNode {
+  const { t } = useTranslation()
+  return (
+    <span
+      className={`md-wavy-progress${className ? ` ${className}` : ''}`}
+      role="progressbar"
+      aria-label={label ?? t('loading')}
+    >
+      <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          className="md-wavy-progress__track"
+          d={WAVE_PATH}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          className="md-wavy-progress__wave"
+          d={WAVE_PATH}
+          pathLength={100}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </span>
+  )
+}
+
 interface EmptyStateProps {
   icon: IconName
   title: string

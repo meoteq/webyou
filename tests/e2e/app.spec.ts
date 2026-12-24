@@ -274,6 +274,128 @@ test('offers text editing actions with shortcut hints and copies the selection',
   }
 })
 
+test('shows a floating toolbar above selected editor text', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-floating-toolbar')
+    const editor = page.locator('.cm-content')
+    await editor.click()
+    await page.keyboard.press('Control+A')
+    await page.keyboard.insertText('FLOAT-MARKER')
+    await page.keyboard.press('Control+A')
+
+    const toolbar = page.getByRole('toolbar', { name: 'Text actions' })
+    await expect(toolbar).toBeVisible()
+    await expect(toolbar.getByRole('button')).toHaveCount(3)
+
+    await toolbar.getByRole('button', { name: 'Copy', exact: true }).click()
+    expect(await session.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
+      'FLOAT-MARKER'
+    )
+    await expect(toolbar).toHaveCount(0)
+    await expect(editor).toBeFocused()
+
+    await page.keyboard.press('Control+A')
+    await expect(toolbar).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(toolbar).toHaveCount(0)
+
+    await page.keyboard.press('Control+A')
+    await expect(toolbar).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(toolbar).toHaveCount(0)
+  } finally {
+    await close(session)
+  }
+})
+
+test('moves the connected button group indicator and squeezes neighbours', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-connected-group')
+    const group = page.locator('.preview-pane .segmented')
+    const buttons = group.locator('.segmented__button')
+    await expect(buttons).toHaveCount(3)
+    await expect(group.locator('.md-icon-button__check')).toHaveCount(0)
+
+    const rects = await buttons.evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect()
+        return { left: rect.left, right: rect.right }
+      })
+    )
+    expect(rects[1].left - rects[0].right).toBeLessThanOrEqual(0.5)
+    expect(rects[2].left - rects[1].right).toBeLessThanOrEqual(0.5)
+
+    const indicatorX = (): Promise<string> =>
+      group.evaluate((element) => getComputedStyle(element).getPropertyValue('--seg-x').trim())
+    const initialX = await indicatorX()
+    await page.getByRole('button', { name: 'Phone', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Phone', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await expect.poll(indicatorX).not.toBe(initialX)
+
+    const tablet = page.getByRole('button', { name: 'Tablet', exact: true })
+    const phone = page.getByRole('button', { name: 'Phone', exact: true })
+    const box = await tablet.boundingBox()
+    if (!box) throw new Error('tablet segment is not rendered')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await expect
+      .poll(() => phone.evaluate((element) => getComputedStyle(element).transform))
+      .not.toBe('none')
+    await page.mouse.up()
+    await expect(tablet).toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    await close(session)
+  }
+})
+
+test('navigates open tabs with the keyboard', async () => {
+  const session = await launch()
+  const { page, projectsDir } = session
+  const root = path.join(projectsDir, 'e2e-tab-keys')
+  try {
+    await createProject(session, 'Blank page', 'e2e-tab-keys')
+    await fs.writeFile(path.join(root, 'page-2.html'), '<p>two</p>', 'utf8')
+    await fs.writeFile(path.join(root, 'page-3.html'), '<p>three</p>', 'utf8')
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await page.locator('.tree-row__name', { hasText: 'page-2.html' }).click()
+    await page.locator('.tree-row__name', { hasText: 'page-3.html' }).click()
+
+    const tabs = page.getByRole('tab')
+    await expect(tabs).toHaveCount(3)
+    const indexTab = page.getByRole('tab', { name: /index\.html/ })
+    const page2 = page.getByRole('tab', { name: /page-2\.html/ })
+    const page3 = page.getByRole('tab', { name: /page-3\.html/ })
+    await expect(page3).toHaveAttribute('tabindex', '0')
+    await expect(indexTab).toHaveAttribute('tabindex', '-1')
+
+    await page3.focus()
+    await page.keyboard.press('Home')
+    await expect(indexTab).toBeFocused()
+    await expect(indexTab).toHaveAttribute('aria-selected', 'true')
+
+    await page.keyboard.press('ArrowRight')
+    await expect(page2).toBeFocused()
+    await expect(page2).toHaveAttribute('aria-selected', 'true')
+
+    await page.keyboard.press('End')
+    await expect(page3).toBeFocused()
+    await expect(page3).toHaveAttribute('aria-selected', 'true')
+
+    await page.keyboard.press('ArrowRight')
+    await expect(indexTab).toBeFocused()
+    await expect(indexTab).toHaveAttribute('aria-selected', 'true')
+  } finally {
+    await close(session)
+  }
+})
+
 test('expands the preview to almost the full width', async () => {
   const session = await launch()
   try {

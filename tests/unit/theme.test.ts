@@ -344,11 +344,36 @@ describe('motion tokens', () => {
       'hero-window-move',
       'spinner-rotate',
       'spinner-rotate-extra',
-      'spinner-progress'
+      'spinner-progress',
+      'wavy-shift'
     ]) {
       expect(seen, name).toContain(name)
       expect(keyframes.has(name), `missing keyframes: ${name}`).toBe(true)
     }
+  })
+
+  it('styles scrollbars with semantic roles and constant state geometry', () => {
+    const css = stripCssComments(appCss)
+    const thumb = /::-webkit-scrollbar-thumb\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    const activeState =
+      /::-webkit-scrollbar-thumb:hover,\s*::-webkit-scrollbar-thumb:active\s*\{([^}]*)\}/.exec(
+        css
+      )?.[1] ?? ''
+    expect(thumb).toContain('var(--md-sys-color-outline)')
+    expect(thumb).toMatch(/border:\s*3px solid transparent/)
+    expect(activeState).toContain('var(--md-sys-color-primary)')
+    expect(activeState).toMatch(/border:\s*3px solid transparent/)
+    expect(activeState).not.toMatch(/border:\s*2px/)
+  })
+
+  it('exposes reduced-motion fallbacks for wavy progress and group squeeze', () => {
+    const css = stripCssComments(appCss)
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.md-wavy-progress__wave\s*\{[^}]*animation:\s*none !important;[^}]*stroke-dasharray:\s*none;/
+    )
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.segmented__button\s*\{[^}]*transform:\s*none !important;/
+    )
   })
 })
 
