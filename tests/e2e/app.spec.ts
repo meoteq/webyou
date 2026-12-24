@@ -494,8 +494,9 @@ test('moves the connected button group indicator and squeezes neighbours', async
         return { left: rect.left, right: rect.right }
       })
     )
-    expect(rects[1].left - rects[0].right).toBeLessThanOrEqual(0.5)
-    expect(rects[2].left - rects[1].right).toBeLessThanOrEqual(0.5)
+    // M3 Expressive connected button groups keep a 2dp gap between segments.
+    expect(rects[1].left - rects[0].right).toBeCloseTo(2, 1)
+    expect(rects[2].left - rects[1].right).toBeCloseTo(2, 1)
 
     const indicatorX = (): Promise<string> =>
       group.evaluate((element) => getComputedStyle(element).getPropertyValue('--seg-x').trim())
