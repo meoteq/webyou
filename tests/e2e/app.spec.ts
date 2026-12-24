@@ -940,6 +940,69 @@ test('switches the interface language and theme', async () => {
   }
 })
 
+test('applies and remembers a custom accent color', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    const primary = (): Promise<string> =>
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-primary').trim()
+      )
+    const initial = await primary()
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('.color-picker')).toHaveCount(0)
+
+    await dialog.locator('.setting-row', { hasText: 'Dynamic color' }).locator('.md-switch').click()
+    const picker = dialog.locator('.color-picker')
+    await expect(picker).toBeVisible()
+    const beforePurple = await primary()
+
+    await dialog.getByRole('button', { name: 'Purple', exact: true }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as unknown as { webyou: { settings: { get: () => Promise<{ dynamicColors: boolean; accentColor: string }> } } }).webyou.settings.get()
+        )
+      )
+      .toMatchObject({ dynamicColors: false, accentColor: '#6750a4' })
+    await expect.poll(primary).not.toBe(beforePurple)
+    const purple = await primary()
+
+    const preview = (): Promise<string> =>
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement)
+          .getPropertyValue('--webyou-theme-preview-light-primary-container')
+          .trim()
+      )
+    const purplePreview = await preview()
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).not.toBeVisible()
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+    await expect.poll(primary).toBe(purple)
+    await expect.poll(preview).toBe(purplePreview)
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const reopened = page.getByRole('dialog')
+    await expect(reopened.locator('.color-picker')).toBeVisible()
+    await reopened.locator('input[type="color"]').fill('#0f766e')
+    await expect.poll(primary).not.toBe(purple)
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as unknown as { webyou: { settings: { get: () => Promise<{ accentColor: string }> } } }).webyou.settings.get()
+        )
+      )
+      .toMatchObject({ accentColor: '#0f766e' })
+  } finally {
+    await close(session)
+  }
+})
+
 test('runs a PHP template and reports syntax errors', async () => {
   const session = await launch()
   try {

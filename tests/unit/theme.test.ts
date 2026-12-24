@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MOTION_SPRINGS, motionSpringTokens } from '../../scripts/motion-springs.mjs'
-import { windowColors } from '../../src/shared/theme'
+import {
+  DEFAULT_ACCENT_COLOR,
+  THEME_ROLES,
+  createThemeSchemes,
+  normalizeAccentColor,
+  resolveAccentColor,
+  themeVariables,
+  windowColors
+} from '../../src/shared/theme'
 
 const tokensCss = readFileSync(
   new URL('../../src/renderer/src/styles/tokens.css', import.meta.url),
@@ -102,6 +110,80 @@ function linearStops(easing: string): number[] {
 const light = parseBlock(tokensCss, ':root {')
 const dark = parseBlock(tokensCss, "[data-theme='dark'] {")
 const appRoot = parseBlock(appCss, ':root {')
+
+
+describe('dynamic colors', () => {
+  it('matches the generated fallback tokens for the default accent', () => {
+    const schemes = createThemeSchemes(DEFAULT_ACCENT_COLOR)
+    const lightVars = themeVariables(schemes, false)
+    const darkVars = themeVariables(schemes, true)
+    for (const role of THEME_ROLES) {
+      const name = `--md-sys-color-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+      expect(light[name], `light ${role}`).toBe(lightVars[name])
+      expect(dark[name], `dark ${role}`).toBe(darkVars[name])
+    }
+  })
+
+  it('normalizes system and picker accent colors', () => {
+    expect(normalizeAccentColor('#215D8C')).toBe('#215d8c')
+    expect(normalizeAccentColor('3584e4ff')).toBe('#3584e4')
+    expect(normalizeAccentColor('#6750A4AA')).toBe('#6750a4')
+    expect(normalizeAccentColor('not-a-color')).toBeNull()
+    expect(normalizeAccentColor('')).toBeNull()
+    expect(normalizeAccentColor(null)).toBeNull()
+  })
+
+  it('uses the system accent only when dynamic colors are enabled', () => {
+    const settings = { dynamicColors: true, accentColor: '#6750A4' }
+    expect(resolveAccentColor(settings, '3584e4ff')).toBe('#3584e4')
+    expect(resolveAccentColor({ ...settings, dynamicColors: false }, '3584e4ff')).toBe('#6750a4')
+    expect(resolveAccentColor(settings, null)).toBe('#6750a4')
+    expect(resolveAccentColor({ dynamicColors: true, accentColor: 'bad' }, null)).toBe(
+      DEFAULT_ACCENT_COLOR
+    )
+  })
+
+  it('keeps readable role pairs for custom accent seeds', () => {
+    for (const seed of ['#0F766E', '#6750A4', '#B45309', '#B83B6B']) {
+      const schemes = createThemeSchemes(seed)
+      for (const scheme of [schemes.light, schemes.dark]) {
+        const pairs: Array<[keyof typeof scheme, keyof typeof scheme, number]> = [
+          ['onPrimary', 'primary', 4.5],
+          ['onPrimaryContainer', 'primaryContainer', 4.5],
+          ['onSecondary', 'secondary', 4.5],
+          ['onSurface', 'surface', 4.5],
+          ['onSurfaceVariant', 'surfaceContainerHigh', 4.5],
+          ['primary', 'surfaceContainerHigh', 4.5]
+        ]
+        for (const [foreground, background, minimum] of pairs) {
+          expect(
+            contrast(scheme[foreground], scheme[background]),
+            `${seed}: ${foreground} on ${background}`
+          ).toBeGreaterThanOrEqual(minimum)
+        }
+      }
+    }
+  })
+
+  it('drives the settings theme swatches from both generated schemes', () => {
+    const schemes = createThemeSchemes('#0F766E')
+    const vars = themeVariables(schemes, false)
+    expect(vars['--webyou-theme-preview-light-primary-container']).toBe(
+      schemes.light.primaryContainer
+    )
+    expect(vars['--webyou-theme-preview-dark-primary-container']).toBe(
+      schemes.dark.primaryContainer
+    )
+    expect(windowColors(false, '#0F766E')).toEqual({
+      background: schemes.light.surface,
+      foreground: schemes.light.onSurface
+    })
+    expect(windowColors(true, '#0F766E')).toEqual({
+      background: schemes.dark.surface,
+      foreground: schemes.dark.onSurface
+    })
+  })
+})
 
 describe('windowColors', () => {
   it('matches the light surface tokens', () => {

@@ -35,6 +35,7 @@ import {
   setSettings,
   touchRecentProject
 } from '../settings'
+import { refreshSystemAccent } from '../system-accent'
 
 const TEMPLATE_IDS: TemplateId[] = ['blank', 'business-card', 'php-form']
 const TEXT_EDIT_ACTIONS: TextEditAction[] = ['cut', 'copy', 'paste', 'delete', 'selectAll']
@@ -101,10 +102,11 @@ function hexColor(value: unknown): string {
 
 export interface IpcContext {
   window: BrowserWindow
+  onSettingsChanged?: (settings: Settings) => void
 }
 
 /** Register every renderer-facing channel once. All arguments are validated here. */
-export function registerIpc({ window }: IpcContext): void {
+export function registerIpc({ window, onSettingsChanged }: IpcContext): void {
   let lastActiveFile: string | null = null
 
   const broadcast = (channel: string, payload: unknown): void => {
@@ -156,6 +158,7 @@ export function registerIpc({ window }: IpcContext): void {
     const next = await setSettings(asRecord(patch, 'SETTINGS') as Partial<Settings>)
     // The native title-bar overlay follows the app theme, not the OS theme.
     nativeTheme.themeSource = next.theme
+    onSettingsChanged?.(next)
     return next
   })
 
@@ -375,6 +378,8 @@ export function registerIpc({ window }: IpcContext): void {
 
   // The renderer sends colors with `ipcRenderer.send`, so this must be `on`,
   // not `handle`: an `invoke` handler never receives a plain send.
+  ipcMain.handle(IPC.uiAccentColor, (): Promise<string | null> => refreshSystemAccent())
+
   ipcMain.on(IPC.uiTitleBar, (_event, input: unknown): void => {
     try {
       const data = asRecord(input, 'TITLE_BAR')

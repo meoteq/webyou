@@ -2,6 +2,7 @@ import { app } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { DEFAULT_SETTINGS, type RecentProject, type Settings, type ThemePreference, type Language } from '@shared/types'
+import { normalizeAccentColor } from '@shared/theme'
 
 const SETTINGS_FILE = 'settings.json'
 const RECENT_FILE = 'recent-projects.json'
@@ -80,6 +81,9 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
   const language = raw.language === 'ru' || raw.language === 'en' ? raw.language : defaults.language
   const theme: ThemePreference =
     raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system' ? raw.theme : defaults.theme
+  const dynamicColors =
+    typeof raw.dynamicColors === 'boolean' ? raw.dynamicColors : defaults.dynamicColors
+  const accentColor = normalizeAccentColor(raw.accentColor) ?? defaults.accentColor
   const fontSize =
     typeof raw.fontSize === 'number' && raw.fontSize >= 10 && raw.fontSize <= 32
       ? Math.round(raw.fontSize)
@@ -89,7 +93,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     typeof raw.autoSaveDelay === 'number' && raw.autoSaveDelay >= 150 && raw.autoSaveDelay <= 3000
       ? Math.round(raw.autoSaveDelay)
       : defaults.autoSaveDelay
-  return { language, theme, fontSize, wordWrap, autoSaveDelay }
+  return { language, theme, dynamicColors, accentColor, fontSize, wordWrap, autoSaveDelay }
 }
 
 export async function getSettings(): Promise<Settings> {

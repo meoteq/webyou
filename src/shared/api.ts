@@ -104,11 +104,14 @@ export interface WebYouApi {
   }
   ui: {
     setTitleBarColors(colors: { color: string; symbolColor: string }): void
+    /** Current system accent color as `#rrggbb`, or null when unavailable. */
+    accentColor(): Promise<string | null>
     /** Run a native editing command on the focused element. */
     edit(action: TextEditAction): Promise<void>
     /** Whether the clipboard currently holds text, without exposing its contents. */
     clipboardState(): Promise<{ hasText: boolean }>
     onSystemThemeChanged(callback: (dark: boolean) => void): Unsubscribe
+    onAccentColorChanged(callback: (color: string | null) => void): Unsubscribe
     onMaximized(callback: (maximized: boolean) => void): Unsubscribe
   }
 }

@@ -32,6 +32,12 @@ import {
 } from '@shared/path-text'
 import { isPreviewablePage, pickEntryPage, pickPreviewPage } from '@shared/preview'
 import { errorKey } from '@shared/errors'
+import {
+  applyThemeVariables,
+  createThemeSchemes,
+  resolveAccentColor,
+  windowColors
+} from '@shared/theme'
 import i18n, { applyLanguage } from '../i18n'
 import { getApi } from '../lib/api'
 import type { EditorHandle } from '../editor/editor-handle'
@@ -275,10 +281,13 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const [settings, setSettings] = useState<Settings>({
     language: 'en',
     theme: 'system',
+    dynamicColors: true,
+    accentColor: '#215D8C',
     fontSize: 14,
     wordWrap: true,
     autoSaveDelay: 500
   })
+  const [systemAccent, setSystemAccent] = useState<string | null>(null)
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   const [project, setProject] = useState<ProjectInfo | null>(null)
   const [recent, setRecent] = useState<RecentProject[]>([])
@@ -307,6 +316,10 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const [systemDark, setSystemDark] = useState(
     () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
   )
+  const accentColor = resolveAccentColor(settings, systemAccent)
+  const colorSchemes = useMemo(() => createThemeSchemes(accentColor), [accentColor])
+  const isDarkTheme =
+    settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
 
   const editorRef = useRef<EditorHandle | null>(null)
   const tabsRef = useRef<OpenTab[]>(tabs)
@@ -635,10 +648,11 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     let cancelled = false
     const load = async (): Promise<void> => {
       try {
-        const [initialSettings, initialRecent, info] = await Promise.all([
+        const [initialSettings, initialRecent, info, initialAccent] = await Promise.all([
           api.settings.get(),
           api.project.recent(),
-          api.app.info()
+          api.app.info(),
+          api.ui.accentColor().catch(() => null)
         ])
         if (cancelled) return
         setSettings(initialSettings)
@@ -646,6 +660,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
         applyLanguage(initialSettings.language)
         setRecent(initialRecent)
         setAppInfo(info)
+        setSystemAccent(initialAccent)
       } catch {
         if (!cancelled) setFatal(true)
       } finally {
@@ -666,6 +681,10 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   }, [settings.language, settings.theme])
 
   useEffect(() => {
+    applyThemeVariables(document.documentElement, colorSchemes, isDarkTheme)
+  }, [colorSchemes, isDarkTheme])
+
+  useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const onChange = (event: MediaQueryListEvent): void => setSystemDark(event.matches)
     media.addEventListener('change', onChange)
@@ -673,16 +692,9 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const styles = getComputedStyle(document.documentElement)
-      const color = styles.getPropertyValue('--md-sys-color-surface').trim()
-      const symbolColor = styles.getPropertyValue('--md-sys-color-on-surface').trim()
-      if (/^#[0-9a-fA-F]{6}/.test(color) && /^#[0-9a-fA-F]{6}/.test(symbolColor)) {
-        api.ui.setTitleBarColors({ color, symbolColor })
-      }
-    }, 30)
-    return () => window.clearTimeout(timer)
-  }, [api, settings.theme, systemDark])
+    const colors = windowColors(isDarkTheme, accentColor)
+    api.ui.setTitleBarColors({ color: colors.background, symbolColor: colors.foreground })
+  }, [api, isDarkTheme, accentColor])
 
   useEffect(() => {
     try {
@@ -722,6 +734,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     const offProblems = api.server.onProblems((problems) => {
       setRuntimeProblems((previous) => mergeRuntimeProblems(previous, problems))
     })
+    const offAccent = api.ui.onAccentColorChanged((color) => setSystemAccent(color))
     const offFs = api.project.onChanged((event) => {
       if (!projectRef.current) return
       if (treeTimer.current !== null) window.clearTimeout(treeTimer.current)
@@ -734,6 +747,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     return () => {
       offStatus()
       offProblems()
+      offAccent()
       offFs()
     }
   }, [api])

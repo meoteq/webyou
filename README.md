@@ -25,7 +25,7 @@
 
 WebYou lets you write HTML, CSS, JavaScript, and PHP and see the page update as you type. There are no accounts, no cloud, and nothing to set up: unpack the archive, run the executable, and start from a template.
 
-The interface comes in English and Russian and follows Material 3 Expressive: calm surfaces, one accent color, soft shapes, and restrained motion.
+The interface comes in English and Russian and follows Material 3 Expressive: calm surfaces, dynamic Material You color, soft shapes, and restrained motion. By default the accent follows the system color; Settings also offers presets and a custom color picker.
 
 [Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Development](#development) · [License](#license) · [По-русски](#кратко-по-русски)
 
@@ -42,7 +42,7 @@ The interface comes in English and Russian and follows Material 3 Expressive: ca
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/problems.png" alt="Problems panel showing an HTML error"><br><sub>Problems panel. Errors come with a short explanation and a line number.</sub></td>
-    <td width="50%"><img src="docs/screenshots/settings-dark.png" alt="Settings dialog in the dark theme"><br><sub>Light, dark, or system theme. Plus font size, word wrap, and autosave delay.</sub></td>
+    <td width="50%"><img src="docs/screenshots/settings-dark.png" alt="Settings dialog in the dark theme"><br><sub>Light, dark, or system theme, dynamic or custom accent color, plus font size, word wrap, and autosave delay.</sub></td>
   </tr>
 </table>
 
@@ -52,6 +52,7 @@ The interface comes in English and Russian and follows Material 3 Expressive: ca
 
 - Two panes: a collapsible file tree, a tag shelf, editor tabs, a problems panel, and a live preview with a draggable splitter.
 - A CodeMirror 6 editor with highlighting for HTML, CSS, JavaScript, JSON, and PHP, plus autocomplete, word wrap, font size control, and a light or dark theme.
+- Material You dynamic color from the system accent when the OS provides one (Windows and macOS accents; on Linux: DankMaterialShell/matugen palettes, XDG Desktop Portal, KDE Plasma, GNOME/Cinnamon, and GTK themes), with accent presets and a custom color picker in Settings.
 - Autosave after a short pause (adjustable in Settings) and `Ctrl+S` when you prefer to save by hand.
 - Right-click menus. In the editor and in any text field you get Cut, Copy, Paste, Delete, and Select all, with their shortcuts shown. In the file tree, right-click a file or folder for its actions, or the empty space for New file, New folder, Refresh, and Collapse all.
 
@@ -130,7 +131,7 @@ On other platforms, skip `npm run fetch-php` and install PHP yourself if you wan
 | `npm run fetch-php` | Downloads and verifies the pinned PHP build (Windows and Linux x64) |
 | `npm run verify-php` | Checks that `resources/php` matches this platform and starts |
 | `npm run licenses` | Regenerates third-party notices |
-| `npm run theme` | Regenerates M3 tokens from the source color |
+| `npm run theme` | Regenerates the static fallback M3 tokens and preview swatches from the default source color |
 | `npm run dist` | Windows portable zip: `dist/WebYou-1.2.0-win-x64.zip` (alias for `dist:win`) |
 | `npm run dist:win` | Builds the Windows zip |
 | `npm run dist:linux` | Builds the Linux AppImage and tar.gz into `dist/` |

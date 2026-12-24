@@ -4429,6 +4429,81 @@ body.is-resizing * {
   max-width: 52ch;
 }
 
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--webyou-space-2);
+}
+
+.color-swatch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-full);
+  background: var(--swatch-color);
+  cursor: pointer;
+}
+
+/* Keep the 32px visual while preserving a 40px hit target. */
+.color-swatch::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.color-swatch:hover {
+  border-color: var(--md-sys-color-on-surface-variant);
+}
+
+.color-swatch.is-selected {
+  border-color: var(--md-sys-color-primary);
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface-container-high),
+    0 0 0 4px var(--md-sys-color-primary);
+}
+
+.color-swatch:focus-visible,
+.color-swatch--custom:focus-within {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+.color-swatch--custom {
+  background: conic-gradient(
+    from 0deg,
+    var(--md-sys-color-primary),
+    var(--md-sys-color-tertiary),
+    var(--md-sys-color-secondary),
+    var(--md-sys-color-primary)
+  );
+}
+
+.color-swatch--custom::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--swatch-color);
+}
+
+.color-swatch--custom input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .range-row {
   display: flex;
   align-items: center;

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ThemePreference } from '@shared/types'
+import { ACCENT_PRESETS, normalizeAccentColor } from '@shared/theme'
 import { Button, IconButton } from '../components/Button'
 import { SegmentedGroup, type SegmentedOption } from '../components/Segmented'
 import { Dialog } from '../components/Dialog'
@@ -61,6 +62,14 @@ export function SettingsDialog(): ReactNode {
     }, 160)
   }
 
+  const commitAccent = (value: string): void => {
+    const accentColor = normalizeAccentColor(value)
+    if (accentColor) void updateSettings({ accentColor })
+  }
+  const customAccent = !ACCENT_PRESETS.some(
+    (preset) => preset.color.toLowerCase() === settings.accentColor.toLowerCase()
+  )
+
   const phpLabel = appInfo?.phpVersion
     ? t('settings.phpFound', { version: appInfo.phpVersion })
     : t('settings.phpMissing')
@@ -120,6 +129,60 @@ export function SettingsDialog(): ReactNode {
               ))}
             </div>
           </div>
+
+          <div className="setting-row">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.dynamicColors')}</p>
+              <p className="md-body-small">{t('settings.dynamicColorsHint')}</p>
+            </div>
+            <Switch
+              checked={settings.dynamicColors}
+              label={t('settings.dynamicColors')}
+              onChange={(dynamicColors) => void updateSettings({ dynamicColors })}
+            />
+          </div>
+
+          {settings.dynamicColors ? null : (
+            <div className="setting-row">
+              <div className="setting-row__label">
+                <p className="md-title-small">{t('settings.accentColor')}</p>
+                <p className="md-body-small">{t('settings.accentColorHint')}</p>
+              </div>
+              <div
+                className="color-picker"
+                role="group"
+                aria-label={t('settings.accentColor')}
+              >
+                {ACCENT_PRESETS.map((preset) => {
+                  const selected =
+                    preset.color.toLowerCase() === settings.accentColor.toLowerCase()
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`color-swatch${selected ? ' is-selected' : ''}`}
+                      style={{ '--swatch-color': preset.color } as CSSProperties}
+                      aria-label={t(`settings.accent_${preset.id}`)}
+                      aria-pressed={selected}
+                      onClick={() => commitAccent(preset.color)}
+                    />
+                  )
+                })}
+                <label
+                  className={`color-swatch color-swatch--custom${customAccent ? ' is-selected' : ''}`}
+                  style={{ '--swatch-color': settings.accentColor } as CSSProperties}
+                  title={t('settings.customColor')}
+                >
+                  <input
+                    type="color"
+                    value={settings.accentColor}
+                    aria-label={t('settings.customColor')}
+                    onChange={(event) => commitAccent(event.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="settings-section">

@@ -31,10 +31,12 @@ export const IPC = {
   shellOpenExternal: 'shell:open-external',
   shellShowItem: 'shell:show-item',
   uiTitleBar: 'ui:title-bar',
+  uiAccentColor: 'ui:accent-color',
   uiEdit: 'ui:edit',
   uiClipboardState: 'ui:clipboard-state',
   windowMaximized: 'window:maximized',
   systemThemeChanged: 'system:theme-changed',
+  systemAccentChanged: 'system:accent-changed',
   appFlushRequest: 'app:flush-request',
   appFlushDone: 'app:flush-done'
 } as const

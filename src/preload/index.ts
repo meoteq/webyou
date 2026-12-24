@@ -62,9 +62,11 @@ const api: WebYouApi = {
   },
   ui: {
     setTitleBarColors: (colors) => ipcRenderer.send(IPC.uiTitleBar, colors),
+    accentColor: () => ipcRenderer.invoke(IPC.uiAccentColor),
     edit: (action) => ipcRenderer.invoke(IPC.uiEdit, action),
     clipboardState: () => ipcRenderer.invoke(IPC.uiClipboardState),
     onSystemThemeChanged: (callback) => subscribe(IPC.systemThemeChanged, callback),
+    onAccentColorChanged: (callback) => subscribe(IPC.systemAccentChanged, callback),
     onMaximized: (callback) => subscribe(IPC.windowMaximized, callback)
   }
 }

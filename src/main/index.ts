@@ -1,10 +1,27 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  session,
+  shell,
+  systemPreferences
+} from 'electron'
 import path from 'node:path'
 import { IPC } from '@shared/ipc'
 import { isHttpUrl } from '@shared/preview'
-import { windowColors } from '@shared/theme'
+import { resolveAccentColor, windowColors } from '@shared/theme'
+import type { Settings } from '@shared/types'
 import { registerIpc } from './ipc'
 import { getSettings } from './settings'
+import {
+  acceptSystemAccent,
+  cachedSystemAccent,
+  refreshSystemAccent,
+  watchAccentFiles
+} from './system-accent'
 
 const APP_BAR_HEIGHT = 64
 const PREVIEW_PARTITION = 'persist:webyou-preview'
@@ -13,6 +30,7 @@ const IS_DEV = Boolean(DEV_SERVER_URL)
 const FLUSH_TIMEOUT = 6000
 
 let mainWindow: BrowserWindow | null = null
+let currentSettings: Settings | null = null
 
 /**
  * Asks the renderer to write every dirty tab. Without this the autosave timers
@@ -69,7 +87,21 @@ async function closeWithFlush(window: BrowserWindow, close: () => void): Promise
 }
 
 function surfaceColors(): { background: string; foreground: string } {
-  return windowColors(nativeTheme.shouldUseDarkColors)
+  const accent = currentSettings
+    ? resolveAccentColor(currentSettings, cachedSystemAccent())
+    : null
+  return windowColors(nativeTheme.shouldUseDarkColors, accent)
+}
+
+function applyWindowChrome(window: BrowserWindow): void {
+  if (window.isDestroyed()) return
+  const next = surfaceColors()
+  window.setBackgroundColor(next.background)
+  window.setTitleBarOverlay({
+    color: next.background,
+    symbolColor: next.foreground,
+    height: APP_BAR_HEIGHT
+  })
 }
 
 function isLocalPreviewUrl(url: string): boolean {
@@ -248,22 +280,47 @@ function createWindow(): void {
     })
   })
 
+  const notifyAccent = (color: string | null): void => {
+    if (window.isDestroyed()) return
+    applyWindowChrome(window)
+    window.webContents.send(IPC.systemAccentChanged, color)
+  }
+
+  const refreshAccent = async (force: boolean): Promise<void> => {
+    const previous = cachedSystemAccent()
+    const next = await refreshSystemAccent(force)
+    if (next !== previous) notifyAccent(next)
+  }
+
+  const onAccentChanged = (_event: Electron.Event, newColor: string): void => {
+    const accepted = acceptSystemAccent(newColor)
+    if (accepted.changed) {
+      notifyAccent(accepted.color)
+    } else if (!accepted.color) {
+      void refreshAccent(true)
+    }
+  }
+
+  systemPreferences.on('accent-color-changed', onAccentChanged)
+  const stopWatchingAccent = watchAccentFiles(() => {
+    void refreshAccent(true)
+  })
+
   window.on('closed', () => {
+    systemPreferences.removeListener('accent-color-changed', onAccentChanged)
+    stopWatchingAccent()
     if (mainWindow === window) mainWindow = null
+  })
+
+  window.on('focus', () => {
+    void refreshAccent(true)
   })
 
   window.on('maximize', () => window.webContents.send('window:maximized', true))
   window.on('unmaximize', () => window.webContents.send('window:maximized', false))
-
   nativeTheme.on('updated', () => {
     if (window.isDestroyed()) return
-    const next = surfaceColors()
-    window.setBackgroundColor(next.background)
-    window.setTitleBarOverlay({
-      color: next.background,
-      symbolColor: next.foreground,
-      height: APP_BAR_HEIGHT
-    })
+    applyWindowChrome(window)
     window.webContents.send('system:theme-changed', nativeTheme.shouldUseDarkColors)
   })
 
@@ -277,7 +334,13 @@ function createWindow(): void {
     })
   }
 
-  registerIpc({ window })
+  registerIpc({
+    window,
+    onSettingsChanged: (next) => {
+      currentSettings = next
+      applyWindowChrome(window)
+    }
+  })
 
   if (DEV_SERVER_URL) {
     void window.loadURL(DEV_SERVER_URL)
@@ -305,7 +368,9 @@ if (!hasLock) {
     // Make the native frame follow the app theme, not the OS theme. Without
     // this a light UI on a dark desktop keeps dark caption buttons.
     const settings = await getSettings().catch(() => null)
+    currentSettings = settings
     if (settings) nativeTheme.themeSource = settings.theme
+    await refreshSystemAccent()
     createWindow()
 
     app.on('activate', () => {

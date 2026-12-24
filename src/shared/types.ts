@@ -7,6 +7,10 @@ export type TextEditAction = 'cut' | 'copy' | 'paste' | 'delete' | 'selectAll'
 export interface Settings {
   language: Language
   theme: ThemePreference
+  /** Follow the system accent color when the OS provides one. */
+  dynamicColors: boolean
+  /** Seed color used when dynamic colors are off or unavailable (`#rrggbb`). */
+  accentColor: string
   fontSize: number
   wordWrap: boolean
   autoSaveDelay: number
@@ -171,6 +175,8 @@ export const TEXT_EXTENSIONS = [
 export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   theme: 'system',
+  dynamicColors: true,
+  accentColor: '#215D8C',
   fontSize: 14,
   wordWrap: true,
   autoSaveDelay: 500
