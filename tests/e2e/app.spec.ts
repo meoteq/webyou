@@ -478,7 +478,7 @@ test('keeps the slider tooltip and state layer unscaled while dragging', async (
   }
 })
 
-test('moves the connected button group indicator and squeezes neighbours', async () => {
+test('moves the connected button group indicator without scaling icon segments', async () => {
   const session = await launch()
   const { page } = session
   try {
@@ -514,9 +514,9 @@ test('moves the connected button group indicator and squeezes neighbours', async
     if (!box) throw new Error('tablet segment is not rendered')
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
-    await expect
-      .poll(() => phone.evaluate((element) => getComputedStyle(element).transform))
-      .not.toBe('none')
+    expect(
+      await phone.evaluate((element) => getComputedStyle(element).transform)
+    ).toBe('none')
     await page.mouse.up()
     await expect(tablet).toHaveAttribute('aria-pressed', 'true')
   } finally {

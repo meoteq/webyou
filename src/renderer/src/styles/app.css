@@ -1468,8 +1468,7 @@ select.md-field__input:disabled {
   white-space: nowrap;
   transition:
     background-color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
-    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing),
-    transform var(--webyou-motion-spatial-default-duration) var(--webyou-motion-spatial-default-easing);
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
 }
 
 .segmented__button--icon {
@@ -1496,14 +1495,6 @@ select.md-field__input:disabled {
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-pressed) * 100%),
     transparent
   );
-  transform: scale(1.05);
-}
-
-/* Pressing one segment squeezes its neighbours, the signature connected
-   button group motion. Transforms only affect paint, not layout. */
-.segmented:has(.segmented__button:active:not(:disabled))
-  .segmented__button:not(:active) {
-  transform: scale(0.94);
 }
 
 .segmented__button.is-selected {
@@ -5142,10 +5133,6 @@ body.is-resizing * {
   .md-wavy-progress__wave {
     animation: none !important;
     stroke-dasharray: none;
-  }
-
-  .segmented__button {
-    transform: none !important;
   }
 
   .md-floating-toolbar,

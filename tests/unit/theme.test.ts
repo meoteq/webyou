@@ -543,13 +543,10 @@ describe('motion tokens', () => {
     expect(activeState).not.toMatch(/border:\s*2px/)
   })
 
-  it('exposes reduced-motion fallbacks for wavy progress and group squeeze', () => {
+  it('exposes reduced-motion fallbacks for wavy progress', () => {
     const css = stripCssComments(appCss)
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.md-wavy-progress__wave\s*\{[^}]*animation:\s*none !important;[^}]*stroke-dasharray:\s*none;/
-    )
-    expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.segmented__button\s*\{[^}]*transform:\s*none !important;/
     )
   })
 

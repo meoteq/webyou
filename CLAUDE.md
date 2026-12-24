@@ -292,11 +292,10 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   structure; otherwise light text becomes unreadable on the light-lavender
   fallback selection in dark mode.
 - Connected button groups use `SegmentedGroup` (`components/Segmented.tsx`):
-  segments keep the M3 Expressive 2dp gap inside the shared pill, a single
-  measured indicator slides between them, and pressing a segment squeezes its
-  neighbours with transforms only.
-  Keep `role="group"`, `aria-pressed`, 40 px targets, and the reduced-motion
-  override that disables the squeeze transform.
+  segments keep the M3 Expressive 2dp gap inside the shared pill, and a single
+  measured indicator pill slides and flexes between them. Segment contents
+  (text and icons) never scale on press.
+  Keep `role="group"`, `aria-pressed`, and 40 px targets.
 - The editor floating toolbar (`CodeEditor`) appears above a non-empty
   selection without stealing focus on pointer press, runs actions through
   `ui.edit`, and hides on collapse, blur, scroll out of view, or Escape. It is
