@@ -3846,6 +3846,11 @@ body.is-resizing * {
   overflow: hidden;
 }
 
+.editor-pane__body > .md-empty {
+  flex: 1;
+  justify-content: center;
+}
+
 .code-editor {
   flex: 1;
   height: 100%;

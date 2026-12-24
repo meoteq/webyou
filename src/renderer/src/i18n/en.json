@@ -99,6 +99,12 @@
     "saveFile": "Save file",
     "lineColumn": "Ln {{line}}, Col {{column}}",
     "tabClose": "Close {{name}}",
+    "tabMenu": {
+      "label": "Tab actions",
+      "close": "Close tab",
+      "closeOthers": "Close other tabs",
+      "closeAll": "Close all tabs"
+    },
     "welcome": "Your changes save automatically.",
     "readError": "Could not open this file."
   },

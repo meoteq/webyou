@@ -275,6 +275,8 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   resizing, not only when the active path changes. Its active pill is a
   measured `.file-tab-indicator`; tabs use roving `tabIndex` with
   ArrowLeft/ArrowRight/Home/End, and all-tab close buttons stay reachable.
+  Right-click or Shift+F10 opens the tab `ContextMenu` (Close tab, Close other
+  tabs, Close all tabs, Show in Explorer).
 - Custom scrollbars keep constant 3 px transparent border geometry so the
   thumb does not jump on hover/drag; only the role changes from `outline` to
   `primary`. No unit test may weaken the token/geometry checks in

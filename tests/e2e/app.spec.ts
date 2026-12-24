@@ -396,6 +396,36 @@ test('navigates open tabs with the keyboard', async () => {
   }
 })
 
+test('opens a context menu on file tabs', async () => {
+  const session = await launch()
+  const { page, projectsDir } = session
+  const root = path.join(projectsDir, 'e2e-tab-menu')
+  try {
+    await createProject(session, 'Blank page', 'e2e-tab-menu')
+    await fs.writeFile(path.join(root, 'page-2.html'), '<p>two</p>', 'utf8')
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await page.locator('.tree-row__name', { hasText: 'page-2.html' }).click()
+
+    const page2 = page.getByRole('tab', { name: /page-2\.html/ })
+    await page2.click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Tab actions' })
+    await expect(menu).toBeVisible()
+    await expect(menu.getByRole('menuitem')).toHaveCount(4)
+    await menu.getByRole('menuitem', { name: 'Close other tabs' }).click()
+    await expect(page.getByRole('tab')).toHaveCount(1)
+    await expect(page2).toHaveAttribute('aria-selected', 'true')
+
+    await page2.focus()
+    await page.keyboard.press('Shift+F10')
+    await expect(menu).toBeVisible()
+    await menu.getByRole('menuitem', { name: 'Close all tabs' }).click()
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(page.getByText('No file open')).toBeVisible()
+  } finally {
+    await close(session)
+  }
+})
+
 test('expands the preview to almost the full width', async () => {
   const session = await launch()
   try {

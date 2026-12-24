@@ -6,13 +6,22 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/Feedback'
+import { ContextMenu, type MenuItemSpec } from '../components/Menu'
 import { CodeEditor } from './CodeEditor'
 import { useApp } from '../state/AppContext'
+
+interface TabMenuState {
+  x: number
+  y: number
+  path: string
+  trigger: HTMLElement | null
+}
 
 export function EditorPane(): ReactNode {
   const { t } = useTranslation()
@@ -28,9 +37,11 @@ export function EditorPane(): ReactNode {
     problems,
     goto,
     editorRef,
-    openFile
+    openFile,
+    revealItem
   } = useApp()
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
+  const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
   const tabStripRef = useRef<HTMLDivElement | null>(null)
 
   const activeProblems = useMemo(
@@ -102,7 +113,22 @@ export function EditorPane(): ReactNode {
     return () => observer.disconnect()
   }, [measureIndicator, activePath, tabs.length, dirty])
 
-  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void => {
+  const onTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number,
+    path: string
+  ): void => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault()
+      const rect = event.currentTarget.getBoundingClientRect()
+      setTabMenu({
+        x: Math.round(rect.left + 12),
+        y: Math.round(rect.bottom - 4),
+        path,
+        trigger: event.currentTarget
+      })
+      return
+    }
     let target: number
     switch (event.key) {
       case 'ArrowRight':
@@ -128,6 +154,66 @@ export function EditorPane(): ReactNode {
     if (next.path !== activePath) void openFile(next.path)
   }
 
+  const openTabMenu = (event: ReactMouseEvent<HTMLDivElement>, path: string): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    setTabMenu({
+      x: event.clientX,
+      y: event.clientY,
+      path,
+      trigger: event.currentTarget.querySelector<HTMLElement>('.file-tab__main')
+    })
+  }
+
+  const closeTabs = async (paths: string[]): Promise<void> => {
+    for (const path of paths) {
+      await closeTab(path)
+    }
+  }
+
+  const tabMenuItems = (): MenuItemSpec[] => [
+    { id: 'close', label: t('editor.tabMenu.close'), icon: 'tabClose' },
+    {
+      id: 'closeOthers',
+      label: t('editor.tabMenu.closeOthers'),
+      icon: 'tabCloseInactive',
+      disabled: tabs.length <= 1
+    },
+    {
+      id: 'closeAll',
+      label: t('editor.tabMenu.closeAll'),
+      icon: 'layersClear'
+    },
+    {
+      id: 'reveal',
+      label: t('actions.showInFolder'),
+      icon: 'external',
+      separatorBefore: true
+    }
+  ]
+
+  const handleTabMenu = (id: string): void => {
+    if (!tabMenu) return
+    const target = tabMenu.path
+    setTabMenu(null)
+    switch (id) {
+      case 'close':
+        void closeTab(target)
+        break
+      case 'closeOthers':
+        void closeTabs(tabs.filter((tab) => tab.path !== target).map((tab) => tab.path))
+        break
+      case 'closeAll':
+        void closeTabs(tabs.map((tab) => tab.path))
+        break
+      case 'reveal':
+        void revealItem(target)
+        break
+      default:
+        break
+    }
+  }
+
   return (
     <section className="pane editor-pane" aria-label={t('workspace.files')}>
       <div className="tabstrip">
@@ -147,6 +233,7 @@ export function EditorPane(): ReactNode {
                   tab.content !== tab.saved ? ' is-dirty' : ''
                 }`}
                 data-active={isActive}
+                onContextMenu={(event) => openTabMenu(event, tab.path)}
               >
                 <button
                   type="button"
@@ -156,7 +243,7 @@ export function EditorPane(): ReactNode {
                   title={tab.relative}
                   className="file-tab__main"
                   onClick={() => void openFile(tab.path)}
-                  onKeyDown={(event) => onTabKeyDown(event, index)}
+                  onKeyDown={(event) => onTabKeyDown(event, index, tab.path)}
                 >
                   <Icon name={tab.binary ? 'image' : 'fileCode'} size={16} />
                   <span className="file-tab__name">{tab.name}</span>
@@ -257,6 +344,17 @@ export function EditorPane(): ReactNode {
           />
         )}
       </div>
+
+      <ContextMenu
+        open={tabMenu !== null}
+        x={tabMenu?.x ?? 0}
+        y={tabMenu?.y ?? 0}
+        items={tabMenu ? tabMenuItems() : []}
+        label={t('editor.tabMenu.label')}
+        restoreFocus={tabMenu?.trigger}
+        onSelect={handleTabMenu}
+        onClose={() => setTabMenu(null)}
+      />
     </section>
   )
 }
