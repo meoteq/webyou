@@ -471,6 +471,19 @@ describe('motion tokens', () => {
     )
   })
 
+  it('scales only the slider nub so its state layer and value capsule stay intact', () => {
+    const css = stripCssComments(appCss)
+    const handle = /(?:^|\n)\.md-slider__handle\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(handle, 'transform')).toEqual(['translate(-50%, -50%)'])
+    const bar = /(?:^|\n)\.md-slider__handle::after\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(bar).toContain('background: var(--md-sys-color-primary)')
+    expect(declarations(bar, 'transform')).toEqual(['scaleX(1)'])
+    expect(css).toMatch(
+      /\.md-slider__input:active ~ \.md-slider__handle::after,\s*\.md-slider__input:focus-visible ~ \.md-slider__handle::after\s*\{\s*transform:\s*scaleX\(0\.5\);\s*\}/
+    )
+    expect(css).not.toMatch(/\.md-slider__input:active ~ \.md-slider__handle\s*\{/)
+  })
+
   it('morphs chip corners on the spatial spring and disables motion when reduced', () => {
     const css = stripCssComments(appCss)
     const chip = /(?:^|\n)\.md-chip\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''

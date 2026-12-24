@@ -21,8 +21,8 @@ interface SegmentedGroupProps<T extends string> {
 /**
  * Material 3 Expressive connected button group.
  *
- * Segments touch inside one pill container. A single measured indicator slides
- * between segments instead of every button swapping its own background, and
+ * Segments keep a 2dp gap inside one pill container. A single measured indicator
+ * slides between segments instead of every button swapping its own background, and
  * pressing a segment briefly squeezes its neighbours (see app.css) without
  * shifting the surrounding layout.
  */
@@ -40,11 +40,11 @@ export function SegmentedGroup<T extends string>({
     const group = groupRef.current
     const selected = group?.querySelector<HTMLElement>('[data-selected="true"]')
     if (!group || !selected) return
-    const groupRect = group.getBoundingClientRect()
-    const selectedRect = selected.getBoundingClientRect()
+    // Layout offsets are unaffected by ancestor transforms such as the dialog
+    // opening scale, so the indicator stays aligned even if measured mid-open.
     const next = {
-      x: selectedRect.left - groupRect.left - group.clientLeft,
-      width: selectedRect.width
+      x: selected.offsetLeft,
+      width: selected.offsetWidth
     }
     group.style.setProperty('--seg-x', `${next.x}px`)
     group.style.setProperty('--seg-w', `${next.width}px`)

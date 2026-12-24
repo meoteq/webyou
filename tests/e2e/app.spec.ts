@@ -416,6 +416,68 @@ test('shows a floating toolbar above selected editor text', async () => {
   }
 })
 
+test('keeps the slider tooltip and state layer unscaled while dragging', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const slider = dialog.locator('.md-slider').first()
+    const handle = slider.locator('.md-slider__handle')
+    const value = slider.locator('.md-slider__value')
+    const box = await handle.boundingBox()
+    if (!box) throw new Error('slider handle is not rendered')
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width / 2, y)
+    await expect
+      .poll(() =>
+        value.evaluate(
+          (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).a
+        )
+      )
+      .toBeCloseTo(1, 2)
+    const before = await value.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      return { width: rect.width, height: rect.height }
+    })
+
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 20, y, { steps: 4 })
+    await expect
+      .poll(() =>
+        slider.evaluate((element) => {
+          const handle = element.querySelector('.md-slider__handle') as HTMLElement
+          return new DOMMatrixReadOnly(getComputedStyle(handle, '::after').transform).a
+        })
+      )
+      .toBeCloseTo(0.5, 2)
+    const during = await slider.evaluate((element) => {
+      const handle = element.querySelector('.md-slider__handle') as HTMLElement
+      const value = element.querySelector('.md-slider__value') as HTMLElement
+      const state = getComputedStyle(handle, '::before')
+      const rect = value.getBoundingClientRect()
+      return {
+        handleScaleX: new DOMMatrixReadOnly(getComputedStyle(handle).transform).a,
+        valueScaleX: new DOMMatrixReadOnly(getComputedStyle(value).transform).a,
+        stateWidth: state.width,
+        stateHeight: state.height,
+        valueWidth: rect.width,
+        valueHeight: rect.height
+      }
+    })
+    expect(during.handleScaleX).toBeCloseTo(1, 2)
+    expect(during.valueScaleX).toBeCloseTo(1, 2)
+    expect(during.stateWidth).toBe('40px')
+    expect(during.stateHeight).toBe('40px')
+    expect(during.valueWidth).toBeCloseTo(before.width, 1)
+    expect(during.valueHeight).toBeCloseTo(before.height, 1)
+    await page.mouse.up()
+  } finally {
+    await close(session)
+  }
+})
+
 test('moves the connected button group indicator and squeezes neighbours', async () => {
   const session = await launch()
   const { page } = session
@@ -837,9 +899,31 @@ test('switches the interface language and theme', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
+    const languageGroup = dialog.locator('.segmented--text')
+    const assertIndicatorAligned = async (): Promise<void> => {
+      await expect
+        .poll(() =>
+          languageGroup.evaluate((group) => {
+            const selected = group.querySelector<HTMLElement>('[data-selected="true"]')
+            const indicator = group.querySelector<HTMLElement>('.segmented__indicator')
+            if (!selected || !indicator) return 999
+            const selectedRect = selected.getBoundingClientRect()
+            const indicatorRect = indicator.getBoundingClientRect()
+            return Math.max(
+              Math.abs(selectedRect.x - indicatorRect.x),
+              Math.abs(selectedRect.width - indicatorRect.width)
+            )
+          })
+        )
+        .toBeLessThan(0.5)
+    }
+
+    await page.waitForTimeout(450)
+    await assertIndicatorAligned()
 
     await dialog.getByRole('button', { name: 'Русский' }).click()
     await expect(dialog.getByRole('heading', { name: 'Настройки' })).toBeVisible()
+    await assertIndicatorAligned()
 
     await dialog.getByRole('radio', { name: /Тёмная/ }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

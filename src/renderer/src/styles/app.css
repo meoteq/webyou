@@ -1264,8 +1264,20 @@ select.md-field__input:disabled {
   width: var(--md-slider-handle-width);
   height: 44px;
   border-radius: var(--md-sys-shape-full);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Only the visible handle bar scales while pressed or focused. Scaling the
+   wrapper itself would also compress the 40px state layer and the value
+   capsule positioned inside it. */
+.md-slider__handle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--md-sys-color-primary);
-  transform: translate(-50%, -50%) scaleX(1);
+  transform: scaleX(1);
   pointer-events: none;
   transition:
     transform var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing),
@@ -1297,9 +1309,9 @@ select.md-field__input:disabled {
   opacity: var(--md-sys-state-pressed);
 }
 
-.md-slider__input:active ~ .md-slider__handle,
-.md-slider__input:focus-visible ~ .md-slider__handle {
-  transform: translate(-50%, -50%) scaleX(0.5);
+.md-slider__input:active ~ .md-slider__handle::after,
+.md-slider__input:focus-visible ~ .md-slider__handle::after {
+  transform: scaleX(0.5);
 }
 
 /* Value indicator (label): inverse-surface capsule, label-lg, 48px minimum
@@ -1371,7 +1383,7 @@ select.md-field__input:disabled {
 }
 
 .md-slider__input:disabled ~ .md-slider__track .md-slider__active,
-.md-slider__input:disabled ~ .md-slider__handle {
+.md-slider__input:disabled ~ .md-slider__handle::after {
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-surface) 38%,
@@ -1408,14 +1420,14 @@ select.md-field__input:disabled {
   opacity: 0;
 }
 
-/* Connected button group — M3 Expressive connected groups are defined by their
-   tonal container and shared pill shape, not by an outline stroke. Segments
-   touch inside one pill; a single indicator slides between them. */
+/* Connected button group — M3 Expressive connected groups use a tonal
+   container, fully round outer corners, and the 2dp inner gap at every size.
+   A single indicator slides between segments. */
 .segmented {
   position: relative;
   display: inline-flex;
   align-items: stretch;
-  gap: 0;
+  gap: var(--md-sys-space-25);
   padding: 0;
   border: none;
   border-radius: var(--md-sys-shape-full);
@@ -5036,6 +5048,7 @@ body.is-resizing * {
   .md-switch__thumb,
   .md-slider__handle,
   .md-slider__handle::before,
+  .md-slider__handle::after,
   .md-slider__value,
   .md-slider__focus-ring {
     transition: none !important;
