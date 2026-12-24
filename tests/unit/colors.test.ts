@@ -30,13 +30,27 @@ describe('color literals', () => {
 })
 
 describe('shape tokens', () => {
-  it('keeps app.css corner radii on the M3 shape scale', () => {
+  it('keeps app.css corner radii on the M3 shape scale or documented morph halves', () => {
     const css = stripComments(read('../../src/renderer/src/styles/app.css'))
     const radii = Array.from(
       css.matchAll(/border(?:-[a-z]+)?-radius:\s*([^;]+);/g),
-      (match) => match[1].trim()
-    ).filter((value) => value !== 'inherit' && !value.startsWith('var(--md-sys-shape-'))
-    expect(radii).toEqual([])
+      (match) => match[1].replace(/\s+/g, ' ').trim()
+    )
+    expect(radii.length).toBeGreaterThan(0)
+    for (const radius of radii) {
+      const pieces = radius
+        .replace(/calc\(var\(--md-(?:button|icon-button)-height\) \/ 2\)/g, 'SHAPE')
+        .replace(/calc\(var\(--md-switch-track-height\) \/ 2\)/g, 'SHAPE')
+        .replace(/calc\(var\(--md-sys-shape-xs\) \/ 2\)/g, 'SHAPE')
+        .replace(
+          /var\(--md-sys-shape-(?:none|xs|sm|md|lg|xl|xxl|3xl|4xl|full)\)/g,
+          'SHAPE'
+        )
+        .replace(/\binherit\b/g, 'SHAPE')
+      expect(pieces, `unexpected corner radius: ${radius}`).toMatch(
+        /^(?:SHAPE\s*){1,4}$/
+      )
+    }
   })
 
   it('keeps the code editor corner radii on the M3 shape scale', () => {

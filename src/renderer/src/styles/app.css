@@ -32,6 +32,17 @@
 
   /* Design decision: plain tooltip reveal delay; M3 specifies no timing. */
   --webyou-tooltip-delay: 450ms;
+
+  /* Material 3 Expressive button/icon-button shape morph timing from the
+     material-web labs/gb button and icon-button tokens. */
+  --webyou-motion-morph: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+
+  /* Official component motion literal not represented by the web duration
+     tokens: labs/gb switch grid/clip transition (75ms, easing-legacy). */
+  --webyou-motion-switch: 75ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Compose CircularProgressIndicator cycle (CircularAnimationProgressDuration). */
+  --webyou-motion-spinner-cycle: 6000ms;
 }
 
 html,
@@ -85,7 +96,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid var(--md-sys-color-primary);
+  outline: 3px solid var(--md-sys-color-secondary);
   outline-offset: 2px;
 }
 
@@ -179,17 +190,16 @@ button:disabled {
   z-index: 1400;
   left: 50%;
   top: calc(100% + 8px);
-  transform: translate(-50%, -4px) scale(0.96);
-  transform-origin: top center;
+  transform: translate(-50%, 0);
   background: var(--md-sys-color-inverse-surface);
   color: var(--md-sys-color-inverse-on-surface);
   font-family: var(--md-sys-typescale-plain);
-  font-size: var(--md-sys-typescale-label-medium-size);
-  line-height: var(--md-sys-typescale-label-medium-line);
-  font-weight: var(--md-sys-typescale-label-medium-weight);
-  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line);
+  font-weight: var(--md-sys-typescale-body-small-weight);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
   padding: var(--webyou-space-3) var(--webyou-space-4);
-  border-radius: var(--md-sys-shape-sm);
+  border-radius: var(--md-sys-shape-xs);
   box-shadow: var(--md-sys-elevation-2);
   max-width: 240px;
   width: max-content;
@@ -197,87 +207,68 @@ button:disabled {
   text-align: center;
   opacity: 0;
   pointer-events: none;
-  transition:
-    opacity var(--md-sys-motion-effects-fast),
-    transform var(--md-sys-motion-spatial-fast);
+  transition: opacity var(--md-sys-motion-duration-short3)
+    var(--md-sys-motion-easing-standard);
 }
 
 [data-tooltip]:hover::after,
 [data-tooltip]:focus-visible::after {
   opacity: 1;
-  transform: translate(-50%, 0) scale(1);
   transition-delay: var(--webyou-tooltip-delay);
 }
 
 [data-tooltip-side='top']::after {
   top: auto;
   bottom: calc(100% + 8px);
-  transform-origin: bottom center;
-  transform: translate(-50%, 4px) scale(0.96);
-}
-
-[data-tooltip-side='top']:hover::after,
-[data-tooltip-side='top']:focus-visible::after {
-  transform: translate(-50%, 0) scale(1);
+  transform: translate(-50%, 0);
 }
 
 [data-tooltip-side='left']::after {
   left: auto;
   right: calc(100% + 8px);
   top: 50%;
-  transform-origin: right center;
-  transform: translate(4px, -50%) scale(0.96);
-}
-
-[data-tooltip-side='left']:hover::after,
-[data-tooltip-side='left']:focus-visible::after {
-  transform: translate(0, -50%) scale(1);
+  transform: translate(0, -50%);
 }
 
 [data-tooltip-side='right']::after {
   left: calc(100% + 8px);
   top: 50%;
-  transform-origin: left center;
-  transform: translate(-4px, -50%) scale(0.96);
-}
-
-[data-tooltip-side='right']:hover::after,
-[data-tooltip-side='right']:focus-visible::after {
-  transform: translate(0, -50%) scale(1);
+  transform: translate(0, -50%);
 }
 
 /* --------------------------------------------------------------------------
    Buttons
    -------------------------------------------------------------------------- */
 
-/* Shape morphs interpolate corner radius with the expressive spatial spring.
-   A 999px Full radius overshoots below zero and clamps to square corners during
-   the bounce, so morphable capsules use the 28dp Extra large step instead. It
-   still renders as fully rounded on controls up to 56dp tall and keeps the
-   spring overshoot above zero. */
-
+/* Material 3 Expressive button (material-web labs/gb components/button):
+   sm height 40px, capsule radius derived from the container height, which
+   morphs to sm (8px) while pressed with the expressive morph timing. */
 .md-button {
+  --md-button-height: 40px;
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--webyou-space-3);
-  height: 40px;
-  padding: 0 var(--webyou-space-5);
+  gap: var(--md-sys-space-100);
+  height: var(--md-button-height);
+  padding: 0 var(--md-sys-space-200);
   border: 1px solid transparent;
-  border-radius: var(--md-sys-shape-xxl);
-  font-family: var(--md-sys-typescale-brand);
+  border-radius: calc(var(--md-button-height) / 2);
+  background: transparent;
+  color: currentColor;
+  font-family: var(--md-sys-typescale-plain);
   font-size: var(--md-sys-typescale-label-large-size);
   line-height: var(--md-sys-typescale-label-large-line);
-  font-weight: var(--md-sys-typescale-emphasized-label-large-weight);
+  font-weight: var(--md-sys-typescale-label-large-weight);
   letter-spacing: var(--md-sys-typescale-label-large-tracking);
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    border-color var(--md-sys-motion-effects-fast),
-    box-shadow var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-radius var(--webyou-motion-morph);
 }
 
 .md-button:active:not(:disabled) {
@@ -294,11 +285,29 @@ button:disabled {
   color: var(--md-sys-color-on-primary);
 }
 
+.md-button--filled[aria-pressed='false'] {
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-button--filled[aria-pressed='true'] {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
 .md-button--filled:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary) calc(100% - var(--md-sys-state-hover) * 100%),
     var(--md-sys-color-on-primary)
+  );
+}
+
+.md-button--filled[aria-pressed='false']:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-surface-container) calc(100% - var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-on-surface-variant)
   );
 }
 
@@ -315,11 +324,24 @@ button:disabled {
   color: var(--md-sys-color-on-secondary-container);
 }
 
+.md-button--tonal[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary);
+  color: var(--md-sys-color-on-secondary);
+}
+
 .md-button--tonal:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-secondary-container) calc(100% - var(--md-sys-state-hover) * 100%),
     var(--md-sys-color-on-secondary-container)
+  );
+}
+
+.md-button--tonal[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-secondary) calc(100% - var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-on-secondary)
   );
 }
 
@@ -332,15 +354,21 @@ button:disabled {
 }
 
 .md-button--outlined {
-  border-color: var(--md-sys-color-outline);
-  color: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
   background: transparent;
+}
+
+.md-button--outlined[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
 }
 
 .md-button--outlined:hover:not(:disabled) {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-primary) calc(var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-on-surface-variant) calc(var(--md-sys-state-hover) * 100%),
     transparent
   );
 }
@@ -348,7 +376,7 @@ button:disabled {
 .md-button--outlined:active:not(:disabled) {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-primary) calc(var(--md-sys-state-pressed) * 100%),
+    var(--md-sys-color-on-surface-variant) calc(var(--md-sys-state-pressed) * 100%),
     transparent
   );
 }
@@ -356,7 +384,6 @@ button:disabled {
 .md-button--text {
   color: var(--md-sys-color-primary);
   background: transparent;
-  padding: 0 var(--webyou-space-4);
 }
 
 .md-button--text:hover:not(:disabled) {
@@ -381,13 +408,17 @@ button:disabled {
   box-shadow: var(--md-sys-elevation-1);
 }
 
+.md-button--elevated[aria-pressed='true'] {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
 .md-button--elevated:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary) calc(var(--md-sys-state-hover) * 100%),
     var(--md-sys-color-surface-container-low)
   );
-  box-shadow: var(--md-sys-elevation-2);
 }
 
 .md-button--elevated:active:not(:disabled) {
@@ -396,9 +427,9 @@ button:disabled {
     var(--md-sys-color-primary) calc(var(--md-sys-state-pressed) * 100%),
     var(--md-sys-color-surface-container-low)
   );
-  box-shadow: var(--md-sys-elevation-1);
 }
 
+/* App-level destructive variant on the M3 error role. */
 .md-button--danger {
   background: var(--md-sys-color-error);
   color: var(--md-sys-color-on-error);
@@ -420,69 +451,59 @@ button:disabled {
   );
 }
 
-/* Disabled containers and labels use separate M3 roles instead of fading the
-   whole button, which would also wash out its border and shadow. */
-.md-button--filled:disabled,
-.md-button--tonal:disabled,
-.md-button--danger:disabled {
+/* labs/gb disabled tokens: container on-surface 10%, icon/label 38%,
+   elevation shadow-0; outlined disabled keeps a transparent container. */
+.md-button:disabled {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-on-surface) 10%,
     transparent
   );
   color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
-    transparent
-  );
-}
-
-.md-button--outlined:disabled {
-  border-color: color-mix(
-    in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
-    transparent
-  );
-  color: color-mix(
-    in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
-    transparent
-  );
-}
-
-.md-button--text:disabled,
-.md-button--elevated:disabled {
-  color: color-mix(
-    in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
-    transparent
-  );
-}
-
-.md-button--elevated:disabled {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-on-surface) 38%,
     transparent
   );
   box-shadow: none;
 }
 
+.md-button--outlined:disabled,
+.md-button--text:disabled {
+  background: transparent;
+}
+
+/* Material 3 Expressive icon button (material-web labs/gb iconbutton).
+   Standard sits on a transparent container with an on-surface-variant icon;
+   filled and tonal follow the labs/gb token mixins. The capsule radius is
+   derived from the container height, morphs to md (12px) when selected and
+   to sm (8px) while pressed. */
 .md-icon-button {
+  --md-icon-button-height: 40px;
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--md-icon-button-height);
+  height: var(--md-icon-button-height);
+  aspect-ratio: 1;
   padding: 0;
-  border: none;
-  border-radius: var(--md-sys-shape-xxl);
+  border: 0 solid transparent;
+  border-radius: calc(var(--md-icon-button-height) / 2);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-radius var(--webyou-motion-morph);
+}
+
+/* 40px standard icon buttons keep a 48px hit target. The tooltip uses ::after
+   for its text bubble, so the hit area stays on ::before. */
+.md-icon-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
 }
 
 .md-icon-button:hover:not(:disabled) {
@@ -494,7 +515,6 @@ button:disabled {
 }
 
 .md-icon-button:active:not(:disabled) {
-  border-radius: var(--md-sys-shape-md);
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-pressed) * 100%),
@@ -504,26 +524,12 @@ button:disabled {
 
 .md-icon-button.is-selected,
 .md-icon-button[aria-pressed='true'] {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  border-radius: var(--md-sys-shape-md);
+  color: var(--md-sys-color-primary);
 }
 
-.md-icon-button.is-selected:hover:not(:disabled),
-.md-icon-button[aria-pressed='true']:hover:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-primary-container) calc(var(--md-sys-state-hover) * 100%),
-    var(--md-sys-color-primary-container)
-  );
-}
-
-.md-icon-button.is-selected:active:not(:disabled),
-.md-icon-button[aria-pressed='true']:active:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-primary-container) calc(var(--md-sys-state-pressed) * 100%),
-    var(--md-sys-color-primary-container)
-  );
+.md-icon-button:active:not(:disabled) {
+  border-radius: var(--md-sys-shape-sm);
 }
 
 .md-icon-button--filled {
@@ -531,11 +537,24 @@ button:disabled {
   color: var(--md-sys-color-on-primary);
 }
 
+.md-icon-button--filled[aria-pressed='false'] {
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 .md-icon-button--filled:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary) calc(100% - var(--md-sys-state-hover) * 100%),
     var(--md-sys-color-on-primary)
+  );
+}
+
+.md-icon-button--filled[aria-pressed='false']:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-surface-container) calc(100% - var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-on-surface-variant)
   );
 }
 
@@ -552,11 +571,26 @@ button:disabled {
   color: var(--md-sys-color-on-secondary-container);
 }
 
+.md-icon-button--tonal.is-selected,
+.md-icon-button--tonal[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary);
+  color: var(--md-sys-color-on-secondary);
+}
+
 .md-icon-button--tonal:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-secondary-container) calc(100% - var(--md-sys-state-hover) * 100%),
     var(--md-sys-color-on-secondary-container)
+  );
+}
+
+.md-icon-button--tonal.is-selected:hover:not(:disabled),
+.md-icon-button--tonal[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-secondary) calc(100% - var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-on-secondary)
   );
 }
 
@@ -568,25 +602,33 @@ button:disabled {
   );
 }
 
-.md-icon-button--dense {
-  width: 40px;
-  height: 40px;
+.md-icon-button--outlined {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-/* XS/S icon buttons keep a 40dp visual size but must expose a 48dp target.
-   Use ::before: the tooltip itself owns ::after, and sharing it turned the
-   hint into a blank pill. */
+.md-icon-button--outlined.is-selected,
+.md-icon-button--outlined[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+}
+
+/* labs/gb XS icon button: 32px visual size with a 20px icon and a 48px hit
+   area via ::before inset -8px. */
+.md-icon-button--dense {
+  --md-icon-button-height: 32px;
+}
+
 .md-icon-button--dense::before {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
+  inset: -8px;
 }
 
 .md-icon-button:disabled {
+  background: transparent;
   color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    var(--md-sys-color-on-surface) 38%,
     transparent
   );
   pointer-events: none;
@@ -596,31 +638,48 @@ button:disabled {
 .md-icon-button--tonal:disabled {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-on-surface) 10%,
     transparent
   );
 }
 
+.md-icon-button--outlined:disabled {
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 10%,
+    transparent
+  );
+}
+
+/* Material 3 Expressive chip (material-web labs/gb chip). Share the base
+   geometry with the outlined chip; the filter variant (selected) switches to
+   the full corner and secondary-container. labs/gb chips have no shape or
+   color transitions; the pressed radius snaps to sm immediately. */
 .md-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--webyou-space-2);
-  height: 32px;
-  padding: 0 var(--webyou-space-4);
-  border: 1px solid var(--md-sys-color-outline);
+  justify-content: center;
+  gap: var(--md-sys-space-50);
+  min-height: 32px;
+  padding-block: var(--md-sys-space-75);
+  padding-inline: var(--md-sys-space-200);
+  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-md);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-plain);
   font-size: var(--md-sys-typescale-label-large-size);
   line-height: var(--md-sys-typescale-label-large-line);
-  font-weight: var(--md-sys-typescale-emphasized-label-large-weight);
+  font-weight: var(--md-sys-typescale-label-large-weight);
   letter-spacing: var(--md-sys-typescale-label-large-tracking);
   white-space: nowrap;
-  transition:
-    background-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast),
-    border-color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+  user-select: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.md-chip:has(svg) {
+  padding-inline: var(--md-sys-space-100);
 }
 
 .md-chip svg {
@@ -645,9 +704,9 @@ button:disabled {
 }
 
 .md-chip.is-selected {
+  border-width: 0;
+  border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-secondary-container);
-  border-color: transparent;
-  border-radius: var(--md-sys-shape-xxl);
   color: var(--md-sys-color-on-secondary-container);
 }
 
@@ -671,12 +730,21 @@ button:disabled {
 .md-chip:disabled {
   border-color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-on-surface) 10%,
     transparent
   );
   color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    var(--md-sys-color-on-surface) 38%,
+    transparent
+  );
+  cursor: default;
+}
+
+.md-chip.is-selected:disabled {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 12%,
     transparent
   );
 }
@@ -699,9 +767,9 @@ button:disabled {
   min-width: 0;
 }
 
-/* M3 Expressive outlined text field: 56dp container, 16dp corners, and a
-   persistent label that sits inside the field until it floats into the
-   outline notch on focus or when the field has a value. */
+/* M3 Expressive outlined text field: 56dp container, 4dp (CornerExtraSmall)
+   corners, and a persistent label that sits inside the field until it floats
+   into the outline notch on focus or when the field has a value. */
 .md-field__label {
   position: absolute;
   left: 16px;
@@ -722,10 +790,10 @@ button:disabled {
   text-overflow: ellipsis;
   pointer-events: none;
   transition:
-    transform var(--md-sys-motion-spatial-fast),
-    font-size var(--md-sys-motion-spatial-fast),
-    color var(--md-sys-motion-effects-default),
-    background-color var(--md-sys-motion-effects-default);
+    transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    font-size var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
 }
 
 .md-field__box:focus-within .md-field__label,
@@ -754,7 +822,7 @@ button:disabled {
   min-width: 0;
   padding: 0 var(--webyou-space-5);
   border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-lg);
+  border-radius: var(--md-sys-shape-xs);
   background: transparent;
   color: var(--md-sys-color-on-surface);
   font-family: var(--md-sys-typescale-plain);
@@ -764,19 +832,21 @@ button:disabled {
   font-kerning: inherit;
   letter-spacing: var(--md-sys-typescale-body-large-tracking);
   transition:
-    border-color var(--md-sys-motion-effects-default),
-    background-color var(--md-sys-motion-effects-default),
-    box-shadow var(--md-sys-motion-effects-default);
+    border-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
+    outline-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
 }
 
 .md-field__input:hover:not(:disabled):not(:focus) {
   border-color: var(--md-sys-color-on-surface);
 }
 
+/* md.comp.outlined-text-field.focus.outline.width = 3dp, drawn inside the
+   container; error fields keep the error role on the focus outline. */
 .md-field__input:focus {
   border-color: var(--md-sys-color-primary);
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: -2px;
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: -3px;
 }
 
 .md-field__input::placeholder {
@@ -892,12 +962,18 @@ select.md-field__input:disabled {
   display: block;
 }
 
-/* Switch */
-
+/* Switch — material-web labs/gb switch. Track is 52×32 with a 2px outline
+   and capsule shape. The 28px handle box is clipped to a circle whose clip
+   size morphs from 16px (unselected) to 24px (selected) and 28px (pressed);
+   its center moves from padding-box x=14px to x=34px. */
 .md-switch {
+  --md-switch-track-width: 52px;
+  --md-switch-track-height: 32px;
+  --md-switch-handle-size: 28px;
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
+  isolation: isolate;
   cursor: pointer;
 }
 
@@ -911,47 +987,92 @@ select.md-field__input:disabled {
 .md-switch__track {
   position: relative;
   display: block;
-  width: 52px;
-  height: 32px;
+  width: var(--md-switch-track-width);
+  height: var(--md-switch-track-height);
   border: 2px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-full);
+  border-radius: calc(var(--md-switch-track-height) / 2);
   background: var(--md-sys-color-surface-container-highest);
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    border-color var(--md-sys-motion-effects-fast);
+    background-color var(--webyou-motion-switch),
+    border-color var(--webyou-motion-switch);
+}
+
+/* 40px state layer centered on the handle; labs/gb uses the track ::after. */
+.md-switch__track::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-on-surface);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .md-switch__thumb {
   position: absolute;
   top: 50%;
-  left: 6px;
-  width: 16px;
-  height: 16px;
+  left: 14px;
+  z-index: 1;
+  width: var(--md-switch-handle-size);
+  height: var(--md-switch-handle-size);
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-outline);
-  transform: translateY(-50%);
+  clip-path: circle(8px);
+  transform: translate(-50%, -50%);
   transition:
-    transform var(--md-sys-motion-spatial-fast),
-    width var(--md-sys-motion-spatial-fast),
-    height var(--md-sys-motion-spatial-fast),
-    background-color var(--md-sys-motion-effects-fast);
+    left var(--webyou-motion-switch),
+    background-color var(--webyou-motion-switch),
+    clip-path var(--webyou-motion-switch);
+}
+
+.md-switch:hover input:not(:disabled) + .md-switch__track .md-switch__thumb {
+  background: var(--md-sys-color-on-surface-variant);
+}
+
+.md-switch:hover input:not(:disabled) + .md-switch__track::before {
+  opacity: var(--md-sys-state-hover);
+}
+
+.md-switch:active input:not(:disabled) + .md-switch__track::before {
+  opacity: var(--md-sys-state-pressed);
+}
+
+.md-switch:active input:not(:disabled) + .md-switch__track .md-switch__thumb {
+  clip-path: circle(14px);
 }
 
 .md-switch input:checked + .md-switch__track {
   background: var(--md-sys-color-primary);
-  border-color: var(--md-sys-color-primary);
+  border-color: transparent;
+}
+
+.md-switch input:checked + .md-switch__track::before {
+  left: 34px;
+  background: var(--md-sys-color-primary);
 }
 
 .md-switch input:checked + .md-switch__track .md-switch__thumb {
-  width: 24px;
-  height: 24px;
+  left: 34px;
   background: var(--md-sys-color-on-primary);
-  transform: translate(14px, -50%);
+  clip-path: circle(12px);
+}
+
+.md-switch:hover input:checked:not(:disabled) + .md-switch__track .md-switch__thumb {
+  background: var(--md-sys-color-primary-container);
+}
+
+.md-switch:active input:checked:not(:disabled) + .md-switch__track .md-switch__thumb {
+  clip-path: circle(14px);
 }
 
 .md-switch input:focus-visible + .md-switch__track {
-  outline: 3px solid var(--md-sys-color-primary);
-  outline-offset: 3px;
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
 }
 
 .md-switch.is-disabled {
@@ -961,12 +1082,12 @@ select.md-field__input:disabled {
 .md-switch input:disabled + .md-switch__track {
   border-color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-on-surface) 12%,
     transparent
   );
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-surface-container-highest) 12%,
     transparent
   );
 }
@@ -974,19 +1095,35 @@ select.md-field__input:disabled {
 .md-switch input:disabled + .md-switch__track .md-switch__thumb {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    var(--md-sys-color-on-surface) 38%,
     transparent
   );
 }
 
-/* Slider — M3 Expressive standard XS: 16dp track, 4x44dp handle,
-   shape-full corners, 6dp handle gap, 4dp end stop. */
+.md-switch input:checked:disabled + .md-switch__track {
+  border-color: transparent;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 12%,
+    transparent
+  );
+}
 
+.md-switch input:checked:disabled + .md-switch__track .md-switch__thumb {
+  background: var(--md-sys-color-surface);
+  clip-path: circle(12px);
+}
+
+/* Slider — material-web labs/gb standard XS: 16px track, 4×44px handle,
+   6px active-handle leading space, 8px track shape with a 2px inner corner,
+   4px boundary stops, and a 40px state layer. */
 .md-slider {
   --md-slider-handle-width: 4px;
   --md-slider-handle-half: 2px;
   --md-slider-gap: 6px;
   --md-slider-thumb-offset: -14px;
+  --md-slider-stop-size: 4px;
+  --md-slider-stop-box: calc(var(--md-slider-stop-size) * 2);
   --md-slider-fraction: 0;
   position: relative;
   display: block;
@@ -1044,7 +1181,6 @@ select.md-field__input:disabled {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: var(--md-sys-shape-full);
 }
 
 .md-slider__active {
@@ -1053,6 +1189,8 @@ select.md-field__input:disabled {
     (100% - var(--md-slider-handle-width)) * (1 - var(--md-slider-fraction)) +
       var(--md-slider-handle-width) + var(--md-slider-gap)
   );
+  border-radius: var(--md-sys-shape-sm) calc(var(--md-sys-shape-xs) / 2)
+    calc(var(--md-sys-shape-xs) / 2) var(--md-sys-shape-sm);
   background: var(--md-sys-color-primary);
 }
 
@@ -1062,19 +1200,37 @@ select.md-field__input:disabled {
       var(--md-slider-handle-width) + var(--md-slider-gap)
   );
   right: 0;
-  overflow: hidden;
+  border-radius: calc(var(--md-sys-shape-xs) / 2) var(--md-sys-shape-sm)
+    var(--md-sys-shape-sm) calc(var(--md-sys-shape-xs) / 2);
   background: var(--md-sys-color-secondary-container);
 }
 
+/* Boundary stop indicators are drawn with radial gradients (4px dot inside
+   an 8px box) so fractional zoom never snaps a tiny round box to an oval. */
 .md-slider__stop {
   position: absolute;
   top: 50%;
-  right: var(--md-slider-gap);
-  width: 4px;
-  height: 4px;
-  border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-on-secondary-container);
+  width: var(--md-slider-stop-box);
+  height: var(--md-slider-stop-box);
+  background-image: radial-gradient(
+    circle at center,
+    var(--md-sys-color-on-secondary-container) calc(var(--md-slider-stop-size) / 2 - 0.25px),
+    transparent calc(var(--md-slider-stop-size) / 2 + 0.25px)
+  );
   transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.md-slider__stop--start {
+  left: calc(var(--md-slider-handle-half) - var(--md-slider-stop-box) / 2 + 4px);
+}
+
+.md-slider__stop--end {
+  right: calc(var(--md-slider-handle-half) - var(--md-slider-stop-box) / 2 + 4px);
+}
+
+.md-slider__stop.is-selected {
+  opacity: 0;
 }
 
 .md-slider__handle {
@@ -1092,10 +1248,11 @@ select.md-field__input:disabled {
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition:
-    width var(--md-sys-motion-spatial-fast),
-    background-color var(--md-sys-motion-effects-fast);
+    width var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
 }
 
+/* 40px state layer centered on the handle. */
 .md-slider__handle::before {
   content: '';
   position: absolute;
@@ -1108,7 +1265,7 @@ select.md-field__input:disabled {
   opacity: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-effects-fast);
+  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .md-slider:hover .md-slider__handle::before {
@@ -1125,6 +1282,46 @@ select.md-field__input:disabled {
   width: 2px;
 }
 
+/* Value indicator (label): inverse-surface capsule, label-lg, 48px minimum
+   width, revealed on hover, press, or keyboard focus. */
+.md-slider__value {
+  position: absolute;
+  bottom: calc(100% + var(--md-sys-space-50));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 48px;
+  padding-block: var(--md-sys-space-150);
+  padding-inline: var(--md-sys-space-200);
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  font-family: var(--md-sys-typescale-plain);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.8);
+  transform-origin: center bottom;
+  transition:
+    opacity var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized),
+    transform var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized);
+  pointer-events: none;
+}
+
+.md-slider:hover .md-slider__value,
+.md-slider__input:active ~ .md-slider__handle .md-slider__value,
+.md-slider__input:focus-visible ~ .md-slider__handle .md-slider__value {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* Focus ring sits around the slim 2px focus handle: 3px secondary outline
+   offset 2px from the nub's bounds. */
 .md-slider__focus-ring {
   position: absolute;
   top: 50%;
@@ -1133,17 +1330,19 @@ select.md-field__input:disabled {
       var(--md-slider-handle-half)
   );
   z-index: 1;
-  width: 48px;
+  width: calc(var(--md-slider-handle-width) + 12px);
   height: 48px;
-  border: 3px solid var(--md-sys-color-primary);
-  border-radius: var(--md-sys-shape-full);
+  border-radius: calc(var(--md-sys-shape-xs) / 2);
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 0;
   opacity: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-effects-fast);
+  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .md-slider__input:focus-visible ~ .md-slider__focus-ring {
+  width: calc(2px + 12px);
   opacity: 1;
 }
 
@@ -1155,7 +1354,7 @@ select.md-field__input:disabled {
 .md-slider__input:disabled ~ .md-slider__handle {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    var(--md-sys-color-on-surface) 38%,
     transparent
   );
 }
@@ -1163,16 +1362,21 @@ select.md-field__input:disabled {
 .md-slider__input:disabled ~ .md-slider__track .md-slider__inactive {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container) * 100%),
+    var(--md-sys-color-on-surface) 12%,
     transparent
   );
 }
 
 .md-slider__input:disabled ~ .md-slider__track .md-slider__stop {
-  background: color-mix(
+  --md-slider-disabled-stop: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    var(--md-sys-color-on-surface) 38%,
     transparent
+  );
+  background-image: radial-gradient(
+    circle at center,
+    var(--md-slider-disabled-stop) calc(var(--md-slider-stop-size) / 2 - 0.25px),
+    transparent calc(var(--md-slider-stop-size) / 2 + 0.25px)
   );
 }
 
@@ -1180,8 +1384,13 @@ select.md-field__input:disabled {
   opacity: 0;
 }
 
-/* Segmented control */
+.md-slider__input:disabled ~ .md-slider__handle .md-slider__value {
+  opacity: 0;
+}
 
+/* Segmented control — app-level composition. Labs segmentedbutton defines
+   only the 1px outline segment geometry; there is no labs/gb segmented token
+   set, so this wrapper composes M3 shape, state, and motion tokens. */
 .segmented {
   display: inline-flex;
   align-items: center;
@@ -1196,22 +1405,22 @@ select.md-field__input:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--webyou-space-2);
+  gap: var(--md-sys-space-100);
   height: 40px;
   padding: 0 var(--webyou-space-5);
   border: none;
-  border-radius: var(--md-sys-shape-xxl);
+  border-radius: var(--md-sys-shape-full);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--md-sys-typescale-plain);
   font-size: var(--md-sys-typescale-label-large-size);
   line-height: var(--md-sys-typescale-label-large-line);
   font-weight: var(--md-sys-typescale-label-large-weight);
   letter-spacing: var(--md-sys-typescale-label-large-tracking);
   white-space: nowrap;
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .segmented__button:hover:not(:disabled) {
@@ -1223,7 +1432,6 @@ select.md-field__input:disabled {
 }
 
 .segmented__button:active:not(:disabled) {
-  border-radius: var(--md-sys-shape-sm);
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-pressed) * 100%),
@@ -1245,7 +1453,6 @@ select.md-field__input:disabled {
 }
 
 .segmented__button.is-selected:active:not(:disabled) {
-  border-radius: var(--md-sys-shape-sm);
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-pressed) * 100%),
@@ -1262,17 +1469,25 @@ select.md-field__input:disabled {
 }
 
 .segmented .md-icon-button {
+  --md-icon-button-height: 40px;
   width: 40px;
   height: 40px;
-  border-radius: var(--md-sys-shape-xxl);
+  border-radius: var(--md-sys-shape-full);
 }
 
-.segmented .md-icon-button.is-selected {
+.segmented .md-icon-button.is-selected,
+.segmented .md-icon-button[aria-pressed='true'] {
+  border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
 
-.segmented .md-icon-button.is-selected:hover:not(:disabled) {
+.segmented .md-icon-button:active:not(:disabled) {
+  border-radius: var(--md-sys-shape-full);
+}
+
+.segmented .md-icon-button.is-selected:hover:not(:disabled),
+.segmented .md-icon-button[aria-pressed='true']:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-hover) * 100%),
@@ -1280,7 +1495,8 @@ select.md-field__input:disabled {
   );
 }
 
-.segmented .md-icon-button.is-selected:active:not(:disabled) {
+.segmented .md-icon-button.is-selected:active:not(:disabled),
+.segmented .md-icon-button[aria-pressed='true']:active:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-pressed) * 100%),
@@ -1305,6 +1521,8 @@ select.md-field__input:disabled {
    Overlays: dialog, menu, snackbar, empty states
    -------------------------------------------------------------------------- */
 
+/* Overlay motion: plain fade plus a subtle uniform slide/scale. Height and
+   scaleY morphs read as vertical squashing and are intentionally avoided. */
 .md-dialog-scrim {
   position: fixed;
   inset: 0;
@@ -1318,12 +1536,14 @@ select.md-field__input:disabled {
     transparent
   );
   backdrop-filter: blur(3px);
-  animation: fade-in var(--md-sys-motion-effects-default) both;
+  animation: fade-in var(--md-sys-motion-duration-short4)
+    var(--md-sys-motion-easing-standard) both;
 }
 
 .md-dialog-scrim.is-closing {
   pointer-events: none;
-  animation: fade-out var(--md-sys-motion-effects-fast) both;
+  animation: fade-out var(--md-sys-motion-duration-short3)
+    var(--md-sys-motion-easing-standard) both;
 }
 
 .md-dialog {
@@ -1336,14 +1556,18 @@ select.md-field__input:disabled {
   color: var(--md-sys-color-on-surface);
   box-shadow: var(--md-sys-elevation-3);
   animation:
-    fade-in var(--md-sys-motion-effects-default) both,
-    dialog-move-in var(--md-sys-motion-spatial-default) both;
+    fade-in var(--md-sys-motion-duration-short4)
+      var(--md-sys-motion-easing-standard) both,
+    dialog-move-in var(--md-sys-motion-duration-long2)
+      var(--md-sys-motion-easing-emphasized) both;
 }
 
 .md-dialog-scrim.is-closing .md-dialog {
   animation:
-    fade-out var(--md-sys-motion-effects-fast) both,
-    dialog-move-out var(--md-sys-motion-spatial-fast) both;
+    fade-out var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard) both,
+    dialog-move-out var(--md-sys-motion-duration-medium3)
+      var(--md-sys-motion-easing-emphasized-accelerate) both;
 }
 
 .md-dialog--medium {
@@ -1363,12 +1587,12 @@ select.md-field__input:disabled {
 }
 
 .md-dialog__title {
+  margin: 0;
   font-family: var(--md-sys-typescale-brand);
   font-size: var(--md-sys-typescale-headline-small-size);
   line-height: var(--md-sys-typescale-headline-small-line);
-  font-weight: var(--md-sys-typescale-emphasized-headline-small-weight);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
   letter-spacing: var(--md-sys-typescale-headline-small-tracking);
-  margin: 0;
 }
 
 .md-dialog__description {
@@ -1455,24 +1679,36 @@ select.md-field__input:disabled {
   pointer-events: none;
 }
 
+/* Material 3 Expressive menu (material-web labs/gb menu):
+   surface-container-low, elevation 2, CornerLarge 16px, 2px block padding,
+   48px minimum item height, first/last/selected items CornerMedium 12px. */
 .md-menu {
   position: fixed;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
   min-width: 210px;
   max-width: 320px;
-  padding: var(--webyou-space-3);
+  padding-block: var(--md-sys-space-25);
+  padding-inline: 0;
   border-radius: var(--md-sys-shape-lg);
-  background: var(--md-sys-color-surface-container-high);
-  box-shadow: var(--md-sys-elevation-3);
+  background: var(--md-sys-color-surface-container-low);
+  box-shadow: var(--md-sys-elevation-2);
+  isolation: isolate;
   animation:
-    fade-in var(--md-sys-motion-effects-fast) both,
-    menu-move-in var(--md-sys-motion-spatial-fast) both;
+    fade-in var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard) both,
+    menu-move-in var(--md-sys-motion-duration-medium3)
+      var(--md-sys-motion-easing-emphasized) both;
 }
 
 .md-menu.is-closing {
   pointer-events: none;
   animation:
-    fade-out var(--md-sys-motion-effects-fast) both,
-    menu-move-out var(--md-sys-motion-spatial-fast) both;
+    fade-out var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard) both,
+    menu-move-out var(--md-sys-motion-duration-medium3)
+      var(--md-sys-motion-easing-emphasized-accelerate) both;
 }
 
 /* Text menus carry shortcuts, so they need a little more room. */
@@ -1481,14 +1717,17 @@ select.md-field__input:disabled {
 }
 
 .md-menu__item {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: var(--webyou-space-4);
+  gap: var(--md-sys-space-150);
   width: 100%;
-  height: 40px;
-  padding: 0 var(--webyou-space-4);
+  min-height: 48px;
+  padding-block: var(--md-sys-space-100);
+  padding-inline: var(--md-sys-space-200);
   border: none;
-  border-radius: var(--md-sys-shape-sm);
+  border-radius: var(--md-sys-shape-xs);
   background: transparent;
   color: var(--md-sys-color-on-surface);
   font-family: inherit;
@@ -1498,21 +1737,36 @@ select.md-field__input:disabled {
   letter-spacing: var(--md-sys-typescale-label-large-tracking);
   text-align: left;
   cursor: default;
-  transition:
-    background-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast);
+  outline: none;
 }
 
-.md-menu__item:hover:not(.is-disabled) {
-  background: color-mix(
+.md-menu__item::before {
+  content: '';
+  position: absolute;
+  inset: var(--md-sys-space-25) var(--md-sys-space-50);
+  z-index: -1;
+  border-radius: inherit;
+  background: transparent;
+  transition: background-color var(--md-sys-motion-duration-short3)
+    var(--md-sys-motion-easing-standard);
+  pointer-events: none;
+}
+
+.md-menu__item:first-of-type,
+.md-menu__item:last-of-type {
+  border-radius: var(--md-sys-shape-md);
+}
+
+.md-menu__item:hover:not(.is-disabled)::before {
+  background-color: color-mix(
     in srgb,
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-hover) * 100%),
     transparent
   );
 }
 
-.md-menu__item:active:not(.is-disabled) {
-  background: color-mix(
+.md-menu__item:active:not(.is-disabled)::before {
+  background-color: color-mix(
     in srgb,
     var(--md-sys-color-on-surface) calc(var(--md-sys-state-pressed) * 100%),
     transparent
@@ -1520,18 +1774,43 @@ select.md-field__input:disabled {
 }
 
 .md-menu__item:focus-visible {
-  background: color-mix(
+  outline: none;
+}
+
+.md-menu__item:focus-visible::before {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+.md-menu__item.is-selected {
+  border-radius: var(--md-sys-shape-md);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.md-menu__item.is-selected::before {
+  background-color: var(--md-sys-color-tertiary-container);
+}
+
+.md-menu__item.is-selected:hover:not(.is-disabled)::before {
+  background-color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-focus) * 100%),
-    transparent
+    var(--md-sys-color-on-tertiary-container) calc(var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-tertiary-container)
   );
-  outline-offset: -2px;
+}
+
+.md-menu__item.is-selected:active:not(.is-disabled)::before {
+  background-color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-tertiary-container) calc(var(--md-sys-state-pressed) * 100%),
+    var(--md-sys-color-tertiary-container)
+  );
 }
 
 .md-menu__item.is-disabled {
   color: color-mix(
     in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    var(--md-sys-color-on-surface) 38%,
     transparent
   );
   cursor: default;
@@ -1543,7 +1822,23 @@ select.md-field__input:disabled {
 
 .md-menu__item svg {
   flex: 0 0 auto;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-menu__item.is-danger svg {
   color: currentColor;
+}
+
+.md-menu__item.is-selected svg {
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.md-menu__item.is-disabled svg {
+  color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 38%,
+    transparent
+  );
 }
 
 .md-menu__spacer {
@@ -1573,40 +1868,68 @@ select.md-field__input:disabled {
 
 .md-menu__divider {
   height: 1px;
-  margin: var(--webyou-space-2) var(--webyou-space-3);
+  margin: var(--md-sys-space-100) var(--md-sys-space-200);
   background: var(--md-sys-color-outline-variant);
 }
 
+/* Material 3 Expressive snackbar (material-web labs/gb snackbar):
+   inverse-surface container, CornerExtraSmall 4px, body-md supporting text,
+   inverse-primary action, 24px icons, 344px min width, 48px min height. */
 .md-snackbar {
   position: fixed;
   left: 50%;
-  bottom: var(--webyou-space-7);
+  bottom: var(--md-sys-space-200);
   z-index: 1300;
   display: flex;
   align-items: center;
-  gap: var(--webyou-space-4);
-  min-width: 300px;
-  max-width: min(620px, calc(100vw - var(--webyou-space-9)));
-  padding: var(--webyou-space-3) var(--webyou-space-3) var(--webyou-space-3) var(--webyou-space-5);
-  border-radius: var(--md-sys-shape-md);
+  gap: 0;
+  box-sizing: border-box;
+  min-width: 344px;
+  max-width: min(672px, calc(100vw - var(--md-sys-space-400)));
+  min-height: 48px;
+  padding-block: 0 var(--md-sys-space-50);
+  padding-inline: var(--md-sys-space-200) 0;
+  border-radius: var(--md-sys-shape-xs);
   background: var(--md-sys-color-inverse-surface);
   color: var(--md-sys-color-inverse-on-surface);
   box-shadow: var(--md-sys-elevation-3);
+  font-family: var(--md-sys-typescale-plain);
   font-size: var(--md-sys-typescale-body-medium-size);
   line-height: var(--md-sys-typescale-body-medium-line);
   font-weight: var(--md-sys-typescale-body-medium-weight);
   letter-spacing: var(--md-sys-typescale-body-medium-tracking);
   transform: translateX(-50%);
   animation:
-    fade-in var(--md-sys-motion-effects-fast) both,
-    snackbar-move-in var(--md-sys-motion-spatial-fast) both;
+    fade-in var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard) both,
+    snackbar-move-in var(--md-sys-motion-duration-medium3)
+      var(--md-sys-motion-easing-emphasized) both;
 }
 
 .md-snackbar.is-closing {
   pointer-events: none;
   animation:
-    fade-out var(--md-sys-motion-effects-fast) both,
-    snackbar-move-out var(--md-sys-motion-spatial-fast) both;
+    fade-out var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard) both,
+    snackbar-move-out var(--md-sys-motion-duration-medium3)
+      var(--md-sys-motion-easing-emphasized-accelerate) both;
+}
+
+.md-snackbar > svg {
+  flex: 0 0 auto;
+  /* Center the 24px icon in the full 48px surface, not the 44px content box
+     left by the 4px bottom padding. */
+  margin-block-start: var(--md-sys-space-50);
+  margin-inline-end: var(--md-sys-space-100);
+  color: var(--md-sys-color-inverse-on-surface);
+}
+
+.md-snackbar > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--md-sys-space-175);
+  margin-block-end: calc(var(--md-sys-space-50) * -1);
+  overflow-wrap: anywhere;
 }
 
 .md-snackbar--success svg {
@@ -1618,23 +1941,37 @@ select.md-field__input:disabled {
 }
 
 .md-snackbar__close {
+  position: relative;
+  flex: 0 0 auto;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  margin-left: auto;
+  /* 40px button with 4px margin fills the 48px close slot flush with the
+     surface end; the negative block-end margin offsets the content row's 4px
+     bottom padding so the slot spans the full surface height. */
+  margin:
+    0 var(--md-sys-space-50) calc(var(--md-sys-space-50) * -1)
+    var(--md-sys-space-50);
+  padding: 0;
   border: none;
   border-radius: var(--md-sys-shape-full);
   background: transparent;
   color: inherit;
-  opacity: 0.75;
+  cursor: pointer;
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    opacity var(--md-sys-motion-effects-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
-.md-snackbar__close:hover {
-  opacity: 1;
+/* Extend the 40px close button to the full 48px touch target. */
+.md-snackbar__close::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.md-snackbar__close:hover:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-inverse-on-surface) calc(var(--md-sys-state-hover) * 100%),
@@ -1642,7 +1979,7 @@ select.md-field__input:disabled {
   );
 }
 
-.md-snackbar__close:active {
+.md-snackbar__close:active:not(:disabled) {
   background: color-mix(
     in srgb,
     var(--md-sys-color-inverse-on-surface) calc(var(--md-sys-state-pressed) * 100%),
@@ -1650,6 +1987,10 @@ select.md-field__input:disabled {
   );
 }
 
+/* Indeterminate circular progress — Compose CircularProgressIndicator
+   (6000ms cycle): global 1080deg linear rotation, an additional stepped
+   90deg rotation (300ms emphasized-decelerate, 1200ms holds), and a sweep
+   morphing 0.1 -> 0.87 -> 0.1 of the circumference. */
 .md-spinner {
   display: inline-flex;
   flex: 0 0 auto;
@@ -1658,7 +1999,16 @@ select.md-field__input:disabled {
 .md-spinner svg {
   width: 100%;
   height: 100%;
-  animation: spinner-rotate var(--md-sys-motion-spatial-slow) infinite;
+  transform-origin: center;
+  animation: spinner-rotate var(--webyou-motion-spinner-cycle)
+    var(--md-sys-motion-easing-linear) infinite;
+}
+
+.md-spinner__rotator {
+  transform-box: view-box;
+  transform-origin: 24px 24px;
+  animation: spinner-rotate-extra var(--webyou-motion-spinner-cycle)
+    var(--md-sys-motion-easing-linear) infinite;
 }
 
 .md-spinner circle {
@@ -1673,9 +2023,9 @@ select.md-field__input:disabled {
 .md-spinner__arc {
   stroke: var(--md-sys-color-primary);
   stroke-linecap: round;
-  stroke-dasharray: 1 125.66;
-  transform-origin: 24px 24px;
-  animation: spinner-arc var(--md-sys-motion-spatial-slow) infinite;
+  stroke-dasharray: 12.57 113.09;
+  animation: spinner-progress var(--webyou-motion-spinner-cycle)
+    var(--md-sys-motion-easing-linear) infinite;
 }
 
 .md-empty {
@@ -1914,9 +2264,10 @@ select.md-field__input:disabled {
   box-shadow: var(--md-sys-elevation-3);
   transform: rotate(-1.6deg);
   overflow: hidden;
+  /* App-level start-screen entrance; durations/easings use the M3 web tokens. */
   animation:
-    fade-in var(--md-sys-motion-effects-default) both,
-    hero-window-move var(--md-sys-motion-spatial-default) both;
+    fade-in var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard) both,
+    hero-window-move var(--md-sys-motion-duration-long2) var(--md-sys-motion-easing-emphasized) both;
 }
 
 .hero-window__bar {
@@ -2131,7 +2482,7 @@ select.md-field__input:disabled {
   background: var(--md-sys-color-on-surface);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-effects-default);
+  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .template-card:hover::after {
@@ -2177,7 +2528,7 @@ select.md-field__input:disabled {
   height: 32px;
   border-radius: var(--md-sys-shape-full);
   color: var(--md-sys-color-on-surface-variant);
-  transition: transform var(--md-sys-motion-spatial-fast);
+  transition: transform var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
 }
 
 .template-card:hover .template-card__arrow {
@@ -2387,13 +2738,12 @@ select.md-field__input:disabled {
   height: 40px;
   padding: 0 var(--webyou-space-5);
   border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-xxl);
+  border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-low);
   color: var(--md-sys-color-on-surface);
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    border-color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 button.project-chip:hover {
@@ -2402,7 +2752,6 @@ button.project-chip:hover {
 }
 
 button.project-chip:active {
-  border-radius: var(--md-sys-shape-sm);
   background: var(--md-sys-color-surface-container-highest);
 }
 
@@ -2460,7 +2809,7 @@ button.project-chip:active {
   font-weight: var(--md-sys-typescale-emphasized-label-medium-weight);
   letter-spacing: var(--md-sys-typescale-label-medium-tracking);
   white-space: nowrap;
-  transition: background-color var(--md-sys-motion-effects-default);
+  transition: background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 button.status-chip::before {
@@ -2537,14 +2886,19 @@ button.status-chip:active:not(:disabled) {
   min-height: 0;
 }
 
+/* Navigation rail — material-web labs/gb navrail: 96px width, 40px block
+   padding, 64px minimum item height, 56×32 full-radius active indicator that
+   scales in from 50%, label-md base, 24px icon, 16px error badge. The
+   border-right divider is an app-level workspace affordance. */
 .rail {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 86px;
-  flex: 0 0 86px;
-  padding: var(--webyou-space-4) 0;
-  background: var(--md-sys-color-surface-container-low);
+  width: 96px;
+  flex: 0 0 96px;
+  padding-block: var(--md-sys-space-500);
+  padding-inline: 0;
+  background: var(--md-sys-color-surface);
   border-right: 1px solid var(--md-sys-color-outline-variant);
 }
 
@@ -2552,7 +2906,7 @@ button.status-chip:active:not(:disabled) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--webyou-space-2);
+  gap: var(--md-sys-space-50);
 }
 
 .rail__footer {
@@ -2561,44 +2915,35 @@ button.status-chip:active:not(:disabled) {
 }
 
 .rail__item {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--webyou-space-2);
-  width: 74px;
-  padding: var(--webyou-space-2) 0;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 96px;
+  min-block-size: 64px;
+  min-inline-size: 48px;
+  padding: 0;
   border: none;
-  border-radius: var(--md-sys-shape-md);
+  border-radius: var(--md-sys-shape-sm);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
-  transition:
-    color var(--md-sys-motion-effects-fast),
-    background-color var(--md-sys-motion-effects-fast);
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
 }
 
-.rail__item:hover {
+.rail__item:hover:not(:disabled),
+.rail__item:focus-visible,
+.rail__item:active:not(:disabled) {
   color: var(--md-sys-color-on-surface);
 }
 
-.rail__indicator {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 32px;
-  border-radius: var(--md-sys-shape-xxl);
-  transition:
-    background-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
-}
-
-.rail__item:hover .rail__indicator {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-hover) * 100%),
-    transparent
-  );
+.rail__item:hover:not(:disabled) .rail__indicator,
+.rail__item:focus-visible .rail__indicator,
+.rail__item:active:not(:disabled) .rail__indicator {
+  color: var(--md-sys-color-on-surface);
 }
 
 .rail__item.is-active {
@@ -2606,52 +2951,129 @@ button.status-chip:active:not(:disabled) {
 }
 
 .rail__item.is-active .rail__indicator {
-  background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
 
-.rail__item:active .rail__indicator {
-  border-radius: var(--md-sys-shape-md);
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-surface) calc(var(--md-sys-state-pressed) * 100%),
-    transparent
-  );
+.rail__item.is-active:hover:not(:disabled),
+.rail__item.is-active:focus-visible,
+.rail__item.is-active:active:not(:disabled) {
+  color: var(--md-sys-color-secondary);
 }
 
-.rail__item.is-active:active .rail__indicator {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-pressed) * 100%),
-    var(--md-sys-color-secondary-container)
-  );
+.rail__item.is-active:hover:not(:disabled) .rail__indicator,
+.rail__item.is-active:focus-visible .rail__indicator,
+.rail__item.is-active:active:not(:disabled) .rail__indicator {
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.rail__item:disabled {
+  cursor: default;
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.rail__item-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--md-sys-space-50);
+  max-width: 100%;
+}
+
+.rail__indicator {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: var(--md-sys-shape-full);
+  color: inherit;
+  transition: color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+}
+
+.rail__indicator::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-secondary-container);
+  opacity: 0;
+  transform: scaleX(0.5);
+  transition:
+    opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized),
+    transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+}
+
+.rail__item.is-active .rail__indicator::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+/* Interactive state layer is clipped to the pill, not the full 96px item. */
+.rail__indicator::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--md-sys-color-on-surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+}
+
+.rail__item.is-active .rail__indicator::after {
+  background: var(--md-sys-color-on-secondary-container);
+}
+
+.rail__item:hover:not(:disabled) .rail__indicator::after {
+  opacity: var(--md-sys-state-hover);
+}
+
+.rail__item:focus-visible .rail__indicator::after {
+  opacity: var(--md-sys-state-focus);
+}
+
+.rail__item:active:not(:disabled) .rail__indicator::after {
+  opacity: var(--md-sys-state-pressed);
 }
 
 .rail__label {
-  font-size: var(--md-sys-typescale-label-small-size);
-  line-height: var(--md-sys-typescale-label-small-line);
-  font-weight: var(--md-sys-typescale-label-small-weight);
-  letter-spacing: var(--md-sys-typescale-label-small-tracking);
+  max-width: 100%;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
 }
 
 .rail__badge {
   position: absolute;
-  top: 0;
-  right: var(--webyou-space-2);
+  inset-block-start: -4px;
+  inset-inline-start: calc(50% + 2px);
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 var(--webyou-space-2);
+  box-sizing: border-box;
+  min-inline-size: 16px;
+  height: 16px;
+  padding-inline: var(--md-sys-space-50);
   border-radius: var(--md-sys-shape-full);
-  background: var(--webyou-color-warning);
-  color: var(--webyou-color-on-warning);
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
   font-size: var(--md-sys-typescale-label-small-size);
-  font-weight: var(--md-sys-typescale-emphasized-label-small-weight);
   line-height: var(--md-sys-typescale-label-small-line);
+  font-weight: var(--md-sys-typescale-label-small-weight);
   letter-spacing: var(--md-sys-typescale-label-small-tracking);
-  box-shadow: 0 0 0 2px var(--md-sys-color-secondary-container);
+  pointer-events: none;
 }
 
 .rail__badge.has-errors {
@@ -2731,8 +3153,8 @@ button.status-chip:active:not(:disabled) {
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-outline);
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    height var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    height var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
 }
 
 .splitter:hover .splitter__grip {
@@ -2843,7 +3265,7 @@ body.is-resizing * {
   color: var(--md-sys-color-on-surface);
   cursor: default;
   user-select: none;
-  transition: background-color var(--md-sys-motion-effects-default);
+  transition: background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .tree-row:focus-visible {
@@ -2930,7 +3352,7 @@ body.is-resizing * {
   display: flex;
   margin-left: auto;
   opacity: 0;
-  transition: opacity var(--md-sys-motion-effects-default);
+  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .tree-row:hover .tree-row__actions,
@@ -3053,20 +3475,15 @@ body.is-resizing * {
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface);
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    border-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .tag-button:hover:not(:disabled) {
   background: var(--md-sys-color-primary-container);
   border-color: transparent;
   color: var(--md-sys-color-on-primary-container);
-}
-
-.tag-button:active:not(:disabled) {
-  border-radius: var(--md-sys-shape-sm);
 }
 
 .tag-button:disabled {
@@ -3145,9 +3562,8 @@ body.is-resizing * {
   border-radius: var(--md-sys-shape-md);
   color: var(--md-sys-color-on-surface-variant);
   transition:
-    background-color var(--md-sys-motion-effects-fast),
-    color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .file-tab:hover {
@@ -3164,7 +3580,7 @@ body.is-resizing * {
 
 .file-tab.is-active {
   background: var(--md-sys-color-primary-container);
-  border-radius: var(--md-sys-shape-xxl);
+  border-radius: var(--md-sys-shape-full);
   color: var(--md-sys-color-on-primary-container);
 }
 
@@ -3501,8 +3917,8 @@ body.is-resizing * {
   background: var(--md-sys-color-surface-container-lowest);
   box-shadow: var(--md-sys-elevation-2);
   transition:
-    width var(--md-sys-motion-spatial-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized),
+    border-radius var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
 }
 
 .preview-frame {
@@ -3872,9 +4288,8 @@ body.is-resizing * {
   color: var(--md-sys-color-on-surface-variant);
   text-align: left;
   transition:
-    border-color var(--md-sys-motion-effects-fast),
-    background-color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .theme-option:hover {
@@ -3882,7 +4297,6 @@ body.is-resizing * {
 }
 
 .theme-option:active {
-  border-radius: var(--md-sys-shape-sm);
   background: var(--md-sys-color-surface-container-highest);
 }
 
@@ -4059,9 +4473,8 @@ body.is-resizing * {
   background: var(--md-sys-color-surface-container-low);
   text-align: left;
   transition:
-    border-color var(--md-sys-motion-effects-fast),
-    background-color var(--md-sys-motion-effects-fast),
-    border-radius var(--md-sys-motion-spatial-fast);
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .template-option--secondary {
@@ -4081,7 +4494,6 @@ body.is-resizing * {
 }
 
 .template-option:active {
-  border-radius: var(--md-sys-shape-sm);
   background: var(--md-sys-color-surface-container-highest);
 }
 
@@ -4141,8 +4553,8 @@ body.is-resizing * {
   opacity: 0;
   transform: scale(0.6);
   transition:
-    opacity var(--md-sys-motion-effects-fast),
-    transform var(--md-sys-motion-spatial-fast);
+    opacity var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
+    transform var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-emphasized);
 }
 
 .template-option.is-selected .template-option__check {
@@ -4238,6 +4650,7 @@ body.is-resizing * {
   }
 }
 
+/* App-level start screen entrance. */
 @keyframes hero-window-move {
   from {
     transform: translateY(18px) rotate(-1.6deg) scale(0.96);
@@ -4247,24 +4660,62 @@ body.is-resizing * {
   }
 }
 
+/* Compose CircularProgressIndicator: 1080deg global rotation, stepped 90deg
+   additional rotation (300ms emphasized-decelerate movement, holds between),
+   and progress sweep 0.1 -> 0.87 -> 0.1 over the 6000ms cycle. */
 @keyframes spinner-rotate {
+  from {
+    transform: rotate(0deg);
+  }
   to {
+    transform: rotate(1080deg);
+  }
+}
+
+@keyframes spinner-rotate-extra {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+  5% {
+    transform: rotate(90deg);
+  }
+  25% {
+    transform: rotate(90deg);
+    animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+  30% {
+    transform: rotate(180deg);
+  }
+  50% {
+    transform: rotate(180deg);
+    animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+  55% {
+    transform: rotate(270deg);
+  }
+  75% {
+    transform: rotate(270deg);
+    animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+  80% {
+    transform: rotate(360deg);
+  }
+  100% {
     transform: rotate(360deg);
   }
 }
 
-@keyframes spinner-arc {
+@keyframes spinner-progress {
   0% {
-    stroke-dasharray: 1 125.66;
-    stroke-dashoffset: 0;
+    stroke-dasharray: 12.57 125.66;
+    animation-timing-function: var(--md-sys-motion-easing-standard);
   }
   50% {
-    stroke-dasharray: 90 125.66;
-    stroke-dashoffset: -35;
+    stroke-dasharray: 109.33 125.66;
   }
   100% {
-    stroke-dasharray: 1 125.66;
-    stroke-dashoffset: -125;
+    stroke-dasharray: 12.57 125.66;
   }
 }
 
@@ -4345,33 +4796,51 @@ body.is-resizing * {
   }
 }
 
+/* App-level reduced-motion policy: M3 publishes no reduced-motion scheme.
+   Collapse transitions and spatial animations, keep short opacity fades for
+   overlays, and render the progress indicator as a static visible ring. */
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    /* Design decision: M3 has no official reduce-motion scheme swap, so
-       spatial motion becomes instant while effects fades stay subtle. */
-    --md-sys-motion-spatial-default: 0ms linear;
-    --md-sys-motion-spatial-fast: 0ms linear;
-    --md-sys-motion-spatial-slow: 0ms linear;
-  }
-
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  [data-tooltip]::after {
+    transition-delay: var(--webyou-tooltip-delay) !important;
+  }
+
+  .md-button,
+  .md-icon-button,
+  .segment .md-icon-button,
+  .md-switch__track,
+  .md-switch__track::before,
+  .md-switch__thumb,
+  .md-slider__handle,
+  .md-slider__handle::before,
+  .md-slider__value,
+  .md-slider__focus-ring {
+    transition: none !important;
+  }
+
+  .md-spinner svg,
+  .md-spinner__rotator,
+  .md-spinner__arc {
+    animation: none !important;
+  }
+
+  .md-spinner__arc {
+    stroke-dasharray: 78.54 125.66;
   }
 
   .md-dialog-scrim.is-closing .md-dialog,
   .md-menu.is-closing,
   .md-snackbar.is-closing {
-    animation: fade-out var(--md-sys-motion-effects-fast) both;
-  }
-
-  .md-spinner svg {
-    animation: none;
-  }
-
-  .md-spinner__arc {
-    animation: none;
-    stroke-dasharray: 78 125.66;
+    animation: fade-out var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-linear) both !important;
   }
 }

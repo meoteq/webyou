@@ -12,9 +12,11 @@ interface SliderProps {
 }
 
 /**
- * Material 3 Expressive standard slider (XS):
- * 16dp track, 4×44dp handle, 6dp gap around the handle, 4dp end stop.
- * The native range input stays on top for pointer, keyboard, and AT support.
+ * Material 3 Expressive standard slider (XS, material-web labs/gb):
+ * 16dp track with 8dp outer / 2dp inner corners, 4×44dp handle
+ * (2dp while focused or pressed), 6dp active-handle leading space, 4dp
+ * boundary stops, and a 40dp state layer. The native range input stays on
+ * top for pointer, keyboard, and AT support.
  */
 export function Slider({
   min,
@@ -75,11 +77,17 @@ export function Slider({
       />
       <div className="md-slider__track" aria-hidden="true">
         <span className="md-slider__active" />
-        <span className="md-slider__inactive">
-          <span className="md-slider__stop" />
-        </span>
+        <span className="md-slider__inactive" />
+        <span
+          className={`md-slider__stop md-slider__stop--start${fraction <= 0 ? ' is-selected' : ''}`}
+        />
+        <span
+          className={`md-slider__stop md-slider__stop--end${fraction >= 1 ? ' is-selected' : ''}`}
+        />
       </div>
-      <span className="md-slider__handle" aria-hidden="true" />
+      <span className="md-slider__handle" aria-hidden="true">
+        {valueText ? <span className="md-slider__value">{valueText}</span> : null}
+      </span>
       <span className="md-slider__focus-ring" aria-hidden="true" />
     </div>
   )

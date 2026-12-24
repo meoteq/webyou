@@ -293,15 +293,17 @@ export function Workspace(): ReactNode {
                   aria-pressed={active}
                   onClick={() => togglePanel(item.id)}
                 >
-                  <span className="rail__indicator">
-                    <Icon name={item.icon} size={22} />
+                  <span className="rail__item-content">
+                    <span className="rail__indicator">
+                      <Icon name={item.icon} size={24} />
+                    </span>
                     {item.id === 'problems' && problems.length > 0 ? (
                       <span className={`rail__badge${errorCount > 0 ? ' has-errors' : ''}`}>
                         {problems.length > 99 ? '99+' : problems.length}
                       </span>
                     ) : null}
+                    <span className="rail__label">{t(item.labelKey)}</span>
                   </span>
-                  <span className="rail__label">{t(item.labelKey)}</span>
                 </button>
               )
             })}
@@ -313,10 +315,12 @@ export function Workspace(): ReactNode {
               aria-pressed={settingsOpen}
               onClick={() => setSettingsOpen(true)}
             >
-              <span className="rail__indicator">
-                <Icon name="settings" size={22} />
+              <span className="rail__item-content">
+                <span className="rail__indicator">
+                  <Icon name="settings" size={24} />
+                </span>
+                <span className="rail__label">{t('workspace.settings')}</span>
               </span>
-              <span className="rail__label">{t('workspace.settings')}</span>
             </button>
           </div>
         </nav>

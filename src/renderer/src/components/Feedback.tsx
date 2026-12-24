@@ -40,7 +40,7 @@ export function Snackbar({
         }
       }}
     >
-      <Icon name={kind === 'error' ? 'alert' : kind === 'success' ? 'check' : 'info'} size={20} />
+      <Icon name={kind === 'error' ? 'alert' : kind === 'success' ? 'check' : 'info'} size={24} />
       <span>{message}</span>
       <button
         type="button"
@@ -48,7 +48,7 @@ export function Snackbar({
         onClick={onDismiss}
         aria-label={t('actions.close')}
       >
-        <Icon name="x" size={18} />
+        <Icon name="x" size={24} />
       </button>
     </div>
   )
@@ -64,8 +64,10 @@ export function Spinner({ size = 20, label }: { size?: number; label?: string })
       aria-label={label ?? t('loading')}
     >
       <svg viewBox="0 0 48 48" aria-hidden="true">
-        <circle className="md-spinner__track" cx="24" cy="24" r="20" />
-        <circle className="md-spinner__arc" cx="24" cy="24" r="20" />
+        <g className="md-spinner__rotator">
+          <circle className="md-spinner__track" cx="24" cy="24" r="20" />
+          <circle className="md-spinner__arc" cx="24" cy="24" r="20" />
+        </g>
       </svg>
     </span>
   )

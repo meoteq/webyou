@@ -61,10 +61,10 @@ export interface TextFieldProps
 }
 
 /**
- * M3 Expressive outlined text field: 56 dp container, 16 dp corners and a
- * persistent label that floats inside the container once the field is focused
- * or filled. Supporting text is linked with aria-describedby; errors replace
- * the hint and set aria-invalid.
+ * M3 Expressive outlined text field: 56 dp container, 4 dp (CornerExtraSmall)
+ * corners and a persistent label that floats inside the container once the
+ * field is focused or filled. Supporting text is linked with aria-describedby;
+ * errors replace the hint and set aria-invalid.
  */
 export function TextField({
   label,
