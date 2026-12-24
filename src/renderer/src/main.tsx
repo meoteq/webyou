@@ -1,5 +1,7 @@
 import ReactDOM from 'react-dom/client'
-import '@fontsource-variable/roboto-flex'
+import '@fontsource-variable/google-sans'
+import '@fontsource/google-sans-code/400.css'
+import '@fontsource/google-sans-code/500.css'
 import '@fontsource/roboto-mono/400.css'
 import '@fontsource/roboto-mono/500.css'
 import './styles/tokens.css'

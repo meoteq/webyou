@@ -86,9 +86,9 @@
   --md-sys-space-900: calc(var(--md-sys-space-unit) * 9);
 
   /* Type families: bundled locally so the app works offline. */
-  --md-sys-typescale-brand: 'Roboto Flex Variable', 'Segoe UI', system-ui, sans-serif;
-  --md-sys-typescale-plain: 'Roboto Flex Variable', 'Segoe UI', system-ui, sans-serif;
-  --md-sys-typescale-code: 'Roboto Mono', 'Cascadia Code', 'Consolas', monospace;
+  --md-sys-typescale-brand: 'Google Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --md-sys-typescale-plain: 'Google Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --md-sys-typescale-code: 'Google Sans Code', 'Roboto Mono', 'Cascadia Code', 'Consolas', monospace;
 
   /* Type scale: size / line-height / weight / tracking. */
   --md-sys-typescale-display-large-size: 57px;
