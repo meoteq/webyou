@@ -228,10 +228,21 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - The minimum window size is 800×560. `@shared/layout` defines
   `COMPACT_MAX_WIDTH = 1039` and `MEDIUM_MAX_WIDTH = 1179`. At compact widths
   the files tree becomes a modal supporting drawer and the tag shelf opens
-  from the rail; editor/preview split state and open tabs survive resizing.
+  from the rail; editor/preview split state, files-pane width, and open tabs
+  survive resizing. On desktop the files pane has its own draggable separator
+  (`.tree-splitter`) with the same pointer-shield and keyboard contract as the
+  editor/preview splitter; `treeWidth` is persisted in `webyou.layout` and
+  clamped by `treeWidthLimits` so the editor/preview split stays usable.
   Keep the `max-width: 1039px` CSS breakpoint in sync with the constant.
 - Panels are separated with tonal `surfaceContainer*` roles, not structural
-  1 px borders or dividers. Nested containers keep concentric radii (pane
+  1 px borders or dividers. The optional `borders` setting (Appearance →
+  Borders, off by default) sets `data-borders='on'` on the root element to
+  restore thin outlines around panels, bars, and lists. High contrast mode
+  (`highContrast`, default `system`, exposed as `data-contrast='on'`) follows
+  the OS `prefers-contrast: more` / `forced-colors: active` preferences unless
+  overridden, switches runtime schemes to Material contrast level 1, and
+  forces `data-borders='on'` while disabling the Borders switch. Nested
+  containers keep concentric radii (pane
   20 px, editor canvas 12 px after an 8 px inset; preview stage 8 px, device
   16 px, frame 8 px). Dense desktop controls keep a 32 px visual and a 40 px
   hit target (`::before`), with enough gap that expanded hit areas do not
@@ -241,16 +252,17 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   change, and receives overlay colors from the renderer via
   `ui:title-bar`. Main also recomputes the background and overlay colors from
   the active accent.
-- Language, theme, dynamic-color toggle, accent color, and other preferences
-  are stored in `data/settings.json` via main. Panel layout and open tabs live
-  in renderer `localStorage`.
+- Language, theme, high-contrast preference, dynamic-color toggle, accent
+  color, and other preferences are stored in `data/settings.json` via main.
+  Panel layout and open tabs live in renderer `localStorage`.
 - Default language follows the system: `ru*` becomes Russian, otherwise
   English.
 - `npm run theme` generates static fallback tokens in `tokens.css`, including
   preview swatches and app success/warning roles. Do not edit generated files
   by hand.
 - Dynamic Material You colors are generated at runtime in `src/shared/theme.ts`
-  with `SchemeTonalSpot` from `@material/material-color-utilities`. The renderer
+  with `SchemeTonalSpot` from `@material/material-color-utilities`. High
+  contrast passes contrast level 1; normal mode stays at 0. The renderer
   applies all M3 color roles and preview swatches as inline CSS variables, so
   they override `tokens.css` (including its `system` media query); keep
   `THEME_ROLES` in sync with the generator's `ROLES` and update the preview

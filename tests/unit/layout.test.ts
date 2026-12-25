@@ -2,15 +2,22 @@ import { describe, expect, it } from 'vitest'
 import {
   clampRatio,
   clampSplitRatio,
+  clampTreeWidth,
   COMPACT_MAX_WIDTH,
   DEFAULT_SPLIT_RATIO,
+  DEFAULT_TREE_WIDTH,
   EDITOR_HIDE_WIDTH,
   isEditorCollapsed,
+  MAX_TREE_WIDTH,
   MEDIUM_MAX_WIDTH,
   MIN_EDITOR_WIDTH,
   MIN_PREVIEW_WIDTH,
+  MIN_TREE_WIDTH,
+  MIN_WORKSPACE_PANES_WIDTH,
   snapSplitRatio,
   splitRatioLimits,
+  TREE_SPLITTER_RESERVE,
+  treeWidthLimits,
   windowClassFor
 } from '@shared/layout'
 
@@ -95,6 +102,52 @@ describe('isEditorCollapsed', () => {
   it('stays expanded while the container width is unknown', () => {
     expect(isEditorCollapsed(0, 0)).toBe(false)
     expect(isEditorCollapsed(0, Number.NaN)).toBe(false)
+  })
+})
+
+describe('treeWidthLimits', () => {
+  it('allows the default width on a desktop split', () => {
+    const limits = treeWidthLimits(1600)
+    expect(limits.min).toBe(MIN_TREE_WIDTH)
+    expect(limits.max).toBe(MAX_TREE_WIDTH)
+    expect(DEFAULT_TREE_WIDTH).toBeGreaterThanOrEqual(limits.min)
+    expect(DEFAULT_TREE_WIDTH).toBeLessThanOrEqual(limits.max)
+  })
+
+  it('leaves room for the editor/preview split on narrower containers', () => {
+    const width = 900
+    const limits = treeWidthLimits(width)
+    expect(limits.max).toBe(
+      width - TREE_SPLITTER_RESERVE - MIN_WORKSPACE_PANES_WIDTH
+    )
+  })
+
+  it('never lets the maximum fall below the minimum width', () => {
+    expect(treeWidthLimits(500).max).toBe(MIN_TREE_WIDTH)
+    expect(treeWidthLimits(0)).toEqual({ min: MIN_TREE_WIDTH, max: MAX_TREE_WIDTH })
+    expect(treeWidthLimits(Number.NaN)).toEqual({
+      min: MIN_TREE_WIDTH,
+      max: MAX_TREE_WIDTH
+    })
+  })
+})
+
+describe('clampTreeWidth', () => {
+  it('keeps a width inside the container bounds', () => {
+    expect(clampTreeWidth(360, 1600)).toBe(360)
+  })
+
+  it('clamps to the minimum and the container-aware maximum', () => {
+    expect(clampTreeWidth(100, 1600)).toBe(MIN_TREE_WIDTH)
+    expect(clampTreeWidth(800, 1600)).toBe(MAX_TREE_WIDTH)
+    expect(clampTreeWidth(800, 900)).toBe(
+      900 - TREE_SPLITTER_RESERVE - MIN_WORKSPACE_PANES_WIDTH
+    )
+  })
+
+  it('falls back to the default width for non-finite input', () => {
+    expect(clampTreeWidth(Number.NaN, 1600)).toBe(DEFAULT_TREE_WIDTH)
+    expect(clampTreeWidth(Number.POSITIVE_INFINITY, 1600)).toBe(DEFAULT_TREE_WIDTH)
   })
 })
 

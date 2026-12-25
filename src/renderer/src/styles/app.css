@@ -3253,7 +3253,8 @@ button.status-chip:active:not(:disabled) {
   min-height: 0;
 }
 
-.splitter {
+.splitter,
+.tree-splitter {
   position: relative;
   flex: 0 0 var(--webyou-space-4);
   display: flex;
@@ -3266,7 +3267,8 @@ button.status-chip:active:not(:disabled) {
 
 /* The visible grab track stays slim, while ::before widens the pointer hit
    target to the 32px minimum without changing the layout. */
-.splitter::before {
+.splitter::before,
+.tree-splitter::before {
   content: '';
   position: absolute;
   inset-block: 0;
@@ -3276,7 +3278,9 @@ button.status-chip:active:not(:disabled) {
 }
 
 .splitter:hover,
-.splitter:focus-visible {
+.splitter:focus-visible,
+.tree-splitter:hover,
+.tree-splitter:focus-visible {
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary) calc(var(--md-sys-state-hover) * 100%),
@@ -3295,7 +3299,8 @@ button.status-chip:active:not(:disabled) {
     transform var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing);
 }
 
-.splitter:hover .splitter__grip {
+.splitter:hover .splitter__grip,
+.tree-splitter:hover .splitter__grip {
   transform: scaleY(1.5556);
   background: var(--md-sys-color-primary);
 }
@@ -3379,7 +3384,8 @@ body.is-resizing * {
 /* File tree */
 
 .tree-pane {
-  flex: 0 0 288px;
+  flex: 0 0 var(--tree-pane-width, 288px);
+  width: var(--tree-pane-width, 288px);
   background: var(--md-sys-color-surface-container-low);
 }
 
@@ -4990,6 +4996,142 @@ body.is-resizing * {
   to {
     stroke-dashoffset: -100;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Optional borders
+   -------------------------------------------------------------------------- */
+
+/* Restores structural outlines around panels, bars, and lists when the user
+   turns on Settings → Appearance → Borders. Off by default so the tonal
+   surface layout stays the default look. */
+:root[data-borders='on'] .start-screen__bar {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .hero-window {
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .hero-window__bar {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .recent-list {
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .recent-row {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .recent-row:last-child {
+  border-bottom: none;
+}
+
+:root[data-borders='on'] .start-screen__footer {
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .app-bar {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .project-chip {
+  border: 1px solid var(--md-sys-color-outline);
+}
+
+:root[data-borders='on'] .project-chip.is-empty {
+  border-style: dashed;
+}
+
+:root[data-borders='on'] .rail {
+  border-right: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .pane {
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .pane__header {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .preview-pane__header {
+  border-bottom: none;
+}
+
+:root[data-borders='on'] .tag-shelf {
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .tabstrip {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .editor-banner {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .preview-toolbar {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .problems-panel {
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .problems-panel.is-open .problems-panel__header {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:root[data-borders='on'] .segmented {
+  border: 1px solid var(--md-sys-color-outline);
+}
+
+/* --------------------------------------------------------------------------
+   High contrast mode
+   -------------------------------------------------------------------------- */
+
+/* High contrast uses Material 3's contrast-level-1 schemes at runtime. These
+   rules reinforce focus, structural borders, and locked controls on top. */
+:root[data-contrast='on'] :focus-visible {
+  outline-width: 4px;
+  outline-offset: 3px;
+}
+
+:root[data-contrast='on'] .md-switch input:focus-visible + .md-switch__track {
+  outline-width: 4px;
+}
+
+:root[data-contrast='on'] .md-switch input:disabled + .md-switch__track {
+  border-color: var(--md-sys-color-outline);
+}
+
+:root[data-contrast='on'] .md-switch input:checked:disabled + .md-switch__track {
+  border-style: solid;
+  background: var(--md-sys-color-outline);
+}
+
+:root[data-contrast='on'][data-borders='on'] .start-screen__bar,
+:root[data-contrast='on'][data-borders='on'] .hero-window,
+:root[data-contrast='on'][data-borders='on'] .hero-window__bar,
+:root[data-contrast='on'][data-borders='on'] .recent-list,
+:root[data-contrast='on'][data-borders='on'] .recent-row,
+:root[data-contrast='on'][data-borders='on'] .start-screen__footer,
+:root[data-contrast='on'][data-borders='on'] .app-bar,
+:root[data-contrast='on'][data-borders='on'] .project-chip,
+:root[data-contrast='on'][data-borders='on'] .rail,
+:root[data-contrast='on'][data-borders='on'] .pane,
+:root[data-contrast='on'][data-borders='on'] .pane__header,
+:root[data-contrast='on'][data-borders='on'] .tag-shelf,
+:root[data-contrast='on'][data-borders='on'] .tabstrip,
+:root[data-contrast='on'][data-borders='on'] .editor-banner,
+:root[data-contrast='on'][data-borders='on'] .preview-toolbar,
+:root[data-contrast='on'][data-borders='on'] .problems-panel,
+:root[data-contrast='on'][data-borders='on'] .problems-panel__header,
+:root[data-contrast='on'][data-borders='on'] .segmented {
+  border-width: 2px;
 }
 
 /* --------------------------------------------------------------------------

@@ -90,7 +90,10 @@ function surfaceColors(): { background: string; foreground: string } {
   const accent = currentSettings
     ? resolveAccentColor(currentSettings, cachedSystemAccent())
     : null
-  return windowColors(nativeTheme.shouldUseDarkColors, accent)
+  const highContrast =
+    currentSettings?.highContrast === 'on' ||
+    (currentSettings?.highContrast !== 'off' && nativeTheme.shouldUseHighContrastColors)
+  return windowColors(nativeTheme.shouldUseDarkColors, accent, highContrast)
 }
 
 function applyWindowChrome(window: BrowserWindow): void {

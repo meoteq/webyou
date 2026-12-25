@@ -23,7 +23,8 @@ const LANGUAGES: readonly SegmentedOption<'ru' | 'en'>[] = [
 
 export function SettingsDialog(): ReactNode {
   const { t } = useTranslation()
-  const { settings, settingsOpen, setSettingsOpen, updateSettings, appInfo, server } = useApp()
+  const { settings, highContrast, settingsOpen, setSettingsOpen, updateSettings, appInfo, server } =
+    useApp()
   const [fontSize, setFontSize] = useState(settings.fontSize)
   const [delay, setDelay] = useState(settings.autoSaveDelay)
   const fontTimer = useRef<number | null>(null)
@@ -132,6 +133,20 @@ export function SettingsDialog(): ReactNode {
 
           <div className="setting-row">
             <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.highContrast')}</p>
+              <p className="md-body-small">{t('settings.highContrastHint')}</p>
+            </div>
+            <Switch
+              checked={highContrast}
+              label={t('settings.highContrast')}
+              onChange={(checked) =>
+                void updateSettings({ highContrast: checked ? 'on' : 'off' })
+              }
+            />
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row__label">
               <p className="md-title-small">{t('settings.dynamicColors')}</p>
               <p className="md-body-small">{t('settings.dynamicColorsHint')}</p>
             </div>
@@ -183,6 +198,21 @@ export function SettingsDialog(): ReactNode {
               </div>
             </div>
           )}
+
+          <div className="setting-row">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.borders')}</p>
+              <p className="md-body-small">
+                {highContrast ? t('settings.bordersHighContrastHint') : t('settings.bordersHint')}
+              </p>
+            </div>
+            <Switch
+              checked={highContrast || settings.borders}
+              label={t('settings.borders')}
+              disabled={highContrast}
+              onChange={(borders) => void updateSettings({ borders })}
+            />
+          </div>
         </section>
 
         <section className="settings-section">

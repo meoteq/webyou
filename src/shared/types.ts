@@ -1,5 +1,6 @@
 export type Language = 'ru' | 'en'
 export type ThemePreference = 'system' | 'light' | 'dark'
+export type HighContrastPreference = 'system' | 'on' | 'off'
 
 /** Editing commands offered by the text context menu. */
 export type TextEditAction = 'cut' | 'copy' | 'paste' | 'delete' | 'selectAll'
@@ -7,10 +8,14 @@ export type TextEditAction = 'cut' | 'copy' | 'paste' | 'delete' | 'selectAll'
 export interface Settings {
   language: Language
   theme: ThemePreference
+  /** Follow the system high-contrast preference unless explicitly overridden. */
+  highContrast: HighContrastPreference
   /** Follow the system accent color when the OS provides one. */
   dynamicColors: boolean
   /** Seed color used when dynamic colors are off or unavailable (`#rrggbb`). */
   accentColor: string
+  /** Draw thin outlines around panels, bars, and lists. */
+  borders: boolean
   fontSize: number
   wordWrap: boolean
   autoSaveDelay: number
@@ -175,8 +180,10 @@ export const TEXT_EXTENSIONS = [
 export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   theme: 'system',
+  highContrast: 'system',
   dynamicColors: true,
   accentColor: '#215D8C',
+  borders: false,
   fontSize: 14,
   wordWrap: true,
   autoSaveDelay: 500

@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '../../src/shared/types'
 import { MOTION_SPRINGS, motionSpringTokens } from '../../scripts/motion-springs.mjs'
 import {
   DEFAULT_ACCENT_COLOR,
+  HIGH_CONTRAST_LEVEL,
   THEME_ROLES,
   createThemeSchemes,
+  effectiveBorders,
   normalizeAccentColor,
   resolveAccentColor,
   themeVariables,
@@ -182,6 +185,58 @@ describe('dynamic colors', () => {
       background: schemes.dark.surface,
       foreground: schemes.dark.onSurface
     })
+  })
+})
+
+describe('high contrast mode', () => {
+  it('uses the maximum Material contrast level without changing normal schemes', () => {
+    expect(HIGH_CONTRAST_LEVEL).toBe(1)
+    const normal = createThemeSchemes('#0F766E')
+    const contrast = createThemeSchemes('#0F766E', true)
+    expect(contrast.light).not.toEqual(normal.light)
+    expect(contrast.dark).not.toEqual(normal.dark)
+    expect(createThemeSchemes('#0F766E', false)).toEqual(normal)
+    expect(createThemeSchemes('#0F766E', true)).toBe(contrast)
+  })
+
+  it('increases contrast for text and action roles in both themes', () => {
+    const normal = createThemeSchemes(DEFAULT_ACCENT_COLOR)
+    const strongSchemes = createThemeSchemes(DEFAULT_ACCENT_COLOR, true)
+    const pairs: Array<[keyof typeof normal.light, keyof typeof normal.light]> = [
+      ['onSurface', 'surface'],
+      ['onSurfaceVariant', 'surfaceVariant'],
+      ['onPrimary', 'primary'],
+      ['onPrimaryContainer', 'primaryContainer'],
+      ['primary', 'surface'],
+      ['outline', 'surface']
+    ]
+    for (const mode of ['light', 'dark'] as const) {
+      for (const [foreground, background] of pairs) {
+        const base = contrast(normal[mode][foreground], normal[mode][background])
+        const strong = contrast(
+          strongSchemes[mode][foreground],
+          strongSchemes[mode][background]
+        )
+        expect(strong, `${mode} ${foreground} on ${background}`).toBeGreaterThanOrEqual(base)
+      }
+    }
+  })
+
+  it('forces borders on in high contrast mode regardless of the border preference', () => {
+    expect(effectiveBorders(false, true)).toBe(true)
+    expect(effectiveBorders(true, true)).toBe(true)
+    expect(effectiveBorders(true, false)).toBe(true)
+    expect(effectiveBorders(false, false)).toBe(false)
+    expect(DEFAULT_SETTINGS.highContrast).toBe('system')
+  })
+
+  it('styles focus and thickens structural borders for contrast mode', () => {
+    const css = stripCssComments(appCss)
+    expect(css).toMatch(/:root\[data-contrast='on'\] :focus-visible\s*\{\s*outline-width:\s*4px;/)
+    expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .app-bar")
+    expect(css).toMatch(
+      /:root\[data-contrast='on'\] \.md-switch input:checked:disabled \+ \.md-switch__track\s*\{[^}]*background:\s*var\(--md-sys-color-outline\);/
+    )
   })
 })
 
@@ -591,6 +646,37 @@ describe('motion tokens', () => {
     expect(reduced).toMatch(
       /\.supporting-drawer\.is-closing\s*\{\s*animation:\s*fade-out var\(--webyou-motion-effects-fast-duration\)\s*var\(--webyou-motion-effects-fast-easing\) both !important;/
     )
+  })
+})
+
+describe('optional panel borders', () => {
+  it('keeps structural outlines behind the root data-borders flag', () => {
+    const css = stripCssComments(appCss)
+    for (const selector of [
+      '.app-bar',
+      '.rail',
+      '.pane',
+      '.pane__header',
+      '.tag-shelf',
+      '.tabstrip',
+      '.editor-banner',
+      '.preview-toolbar',
+      '.problems-panel',
+      '.recent-list',
+      '.hero-window',
+      '.project-chip',
+      '.segmented'
+    ]) {
+      expect(css).toContain(`:root[data-borders='on'] ${selector} {`)
+    }
+    expect(css).toMatch(
+      /:root\[data-borders='on'\] \.pane__header\s*\{\s*border-bottom:\s*1px solid var\(--md-sys-color-outline-variant\);/
+    )
+    expect(css).toMatch(
+      /:root\[data-borders='on'\] \.preview-pane__header\s*\{\s*border-bottom:\s*none;/
+    )
+    expect(DEFAULT_SETTINGS.borders).toBe(false)
+    expect(DEFAULT_SETTINGS.highContrast).toBe('system')
   })
 })
 

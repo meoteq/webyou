@@ -874,6 +874,61 @@ test('expands the preview to almost the full width', async () => {
   }
 })
 
+test('resizes and remembers the files pane width', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    await createProject(session, 'Blank page', 'e2e-tree-resize')
+    const tree = page.locator('.workspace__split > .tree-pane')
+    const splitter = page.locator('.tree-splitter')
+    const treeWidth = (): Promise<number> =>
+      tree.evaluate((element) => element.getBoundingClientRect().width)
+    await expect.poll(treeWidth).toBeCloseTo(288, 0)
+
+    const treeBox = await tree.boundingBox()
+    const handle = await splitter.boundingBox()
+    if (!treeBox || !handle) throw new Error('files pane splitter is not rendered')
+    const y = handle.y + handle.height / 2
+    await page.mouse.move(handle.x + handle.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(treeBox.x + 420, y, { steps: 12 })
+    await page.mouse.up()
+    await expect.poll(treeWidth).toBeCloseTo(420, 0)
+
+    await splitter.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(treeWidth).toBeCloseTo(404, 0)
+    await page.keyboard.press('Shift+ArrowRight')
+    await expect.poll(treeWidth).toBeCloseTo(468, 0)
+    await page.keyboard.press('Home')
+    await expect.poll(treeWidth).toBeCloseTo(288, 0)
+
+    await page.keyboard.press('End')
+    await expect.poll(treeWidth).toBeGreaterThan(480)
+    const expanded = await splitter.boundingBox()
+    if (!expanded) throw new Error('files pane splitter is missing')
+    await page.mouse.dblclick(expanded.x + expanded.width / 2, y)
+    await expect.poll(treeWidth).toBeCloseTo(288, 0)
+
+    // Drag once more so the stored width differs from the default, then verify
+    // it survives a reload and reopening the project.
+    const current = (await splitter.boundingBox()) ?? handle
+    await page.mouse.move(current.x + current.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(treeBox.x + 390, y, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(treeWidth).toBeCloseTo(390, 0)
+
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+    await page.locator('.recent-row__main', { hasText: 'e2e-tree-resize' }).click()
+    await expect(page.locator('.workspace__split > .tree-pane')).toBeVisible()
+    await expect.poll(treeWidth).toBeCloseTo(390, 0)
+  } finally {
+    await close(session)
+  }
+})
+
 test('keeps the real device widths in the preview', async () => {
   const session = await launch()
   try {
@@ -935,6 +990,128 @@ test('switches the interface language and theme', async () => {
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(page.locator('.start-screen')).toContainText('Ваш первый сайт начинается здесь.')
+  } finally {
+    await close(session)
+  }
+})
+
+test('toggles optional panel borders', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    const html = page.locator('html')
+    const bar = page.locator('.start-screen__bar')
+    const borderWidth = (): Promise<string> =>
+      bar.evaluate((element) => getComputedStyle(element).borderBottomWidth)
+    await expect(html).toHaveAttribute('data-borders', 'off')
+    await expect.poll(borderWidth).toBe('0px')
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await dialog.locator('.setting-row', { hasText: 'Borders' }).locator('.md-switch').click()
+    await expect(html).toHaveAttribute('data-borders', 'on')
+    await expect.poll(borderWidth).toBe('1px')
+    await page.keyboard.press('Escape')
+    await expect(dialog).not.toBeVisible()
+
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+    await expect(html).toHaveAttribute('data-borders', 'on')
+    await expect.poll(borderWidth).toBe('1px')
+  } finally {
+    await close(session)
+  }
+})
+
+test('enables high contrast and locks borders on', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    const html = page.locator('html')
+    const bar = page.locator('.start-screen__bar')
+    const primary = (): Promise<string> =>
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-primary').trim()
+      )
+    const normalPrimary = await primary()
+    await expect(html).toHaveAttribute('data-contrast', 'off')
+    await expect(html).toHaveAttribute('data-borders', 'off')
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    let dialog = page.getByRole('dialog')
+    let contrastSwitch = dialog.getByRole('switch', { name: 'High contrast' })
+    let bordersSwitch = dialog.getByRole('switch', { name: 'Borders' })
+    const contrastRow = dialog.locator('.setting-row', {
+      has: page.locator('.md-title-small', { hasText: /^High contrast$/ })
+    })
+    await expect(contrastSwitch).not.toBeChecked()
+    await expect(bordersSwitch).not.toBeChecked()
+    await expect(bordersSwitch).toBeEnabled()
+
+    await contrastRow.locator('.md-switch').click()
+    await expect(html).toHaveAttribute('data-contrast', 'on')
+    await expect(html).toHaveAttribute('data-borders', 'on')
+    await expect(contrastSwitch).toBeChecked()
+    await expect(bordersSwitch).toBeChecked()
+    await expect(bordersSwitch).toBeDisabled()
+    await expect
+      .poll(() => bar.evaluate((element) => getComputedStyle(element).borderBottomWidth))
+      .toBe('2px')
+    await expect.poll(primary).not.toBe(normalPrimary)
+    await page.keyboard.press('Escape')
+    await expect(dialog).not.toBeVisible()
+
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+    await expect(html).toHaveAttribute('data-contrast', 'on')
+    await expect(html).toHaveAttribute('data-borders', 'on')
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    dialog = page.getByRole('dialog')
+    contrastSwitch = dialog.getByRole('switch', { name: 'High contrast' })
+    bordersSwitch = dialog.getByRole('switch', { name: 'Borders' })
+    await expect(contrastSwitch).toBeChecked()
+    await expect(bordersSwitch).toBeChecked()
+    await expect(bordersSwitch).toBeDisabled()
+
+    await dialog
+      .locator('.setting-row', {
+        has: page.locator('.md-title-small', { hasText: /^High contrast$/ })
+      })
+      .locator('.md-switch')
+      .click()
+    await expect(html).toHaveAttribute('data-contrast', 'off')
+    await expect(html).toHaveAttribute('data-borders', 'off')
+    await expect(bordersSwitch).toBeEnabled()
+    await expect(bordersSwitch).not.toBeChecked()
+  } finally {
+    await close(session)
+  }
+})
+
+test('follows the system high-contrast preference by default', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    const html = page.locator('html')
+    await page.emulateMedia({ contrast: 'more' })
+    await expect(html).toHaveAttribute('data-contrast', 'on')
+    await expect(html).toHaveAttribute('data-borders', 'on')
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const contrastSwitch = dialog.getByRole('switch', { name: 'High contrast' })
+    const bordersSwitch = dialog.getByRole('switch', { name: 'Borders' })
+    await expect(contrastSwitch).toBeChecked()
+    await expect(bordersSwitch).toBeChecked()
+    await expect(bordersSwitch).toBeDisabled()
+
+    await page.emulateMedia({ contrast: 'no-preference' })
+    await expect(html).toHaveAttribute('data-contrast', 'off')
+    await expect(html).toHaveAttribute('data-borders', 'off')
+    await expect(contrastSwitch).not.toBeChecked()
+    await expect(bordersSwitch).not.toBeChecked()
+    await expect(bordersSwitch).toBeEnabled()
   } finally {
     await close(session)
   }

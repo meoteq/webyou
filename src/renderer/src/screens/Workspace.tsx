@@ -1,6 +1,7 @@
 import {
   useEffect,
   useRef,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -9,10 +10,13 @@ import {
 import { useTranslation } from 'react-i18next'
 import { flushSync } from 'react-dom'
 import {
+  clampTreeWidth,
   DEFAULT_SPLIT_RATIO,
+  DEFAULT_TREE_WIDTH,
   isEditorCollapsed,
   snapSplitRatio,
   splitRatioLimits,
+  treeWidthLimits,
   windowClassFor
 } from '@shared/layout'
 import { Brand } from '../components/Brand'
@@ -41,6 +45,27 @@ const RAIL_ITEMS: RailItem[] = [
   { id: 'problems', icon: 'bug', labelKey: 'workspace.problems' }
 ]
 
+/**
+ * Routes pointer moves through a full-window shield while dragging a splitter,
+ * so a <webview> below the cursor cannot steal the drag.
+ */
+function installResizeShield(onMove: (event: PointerEvent) => void): void {
+  const shield = document.createElement('div')
+  shield.className = 'resize-shield'
+  document.body.append(shield)
+  document.body.classList.add('is-resizing')
+  const onUp = (): void => {
+    document.body.classList.remove('is-resizing')
+    shield.removeEventListener('pointermove', onMove)
+    shield.removeEventListener('pointerup', onUp)
+    shield.removeEventListener('pointercancel', onUp)
+    shield.remove()
+  }
+  shield.addEventListener('pointermove', onMove)
+  shield.addEventListener('pointerup', onUp)
+  shield.addEventListener('pointercancel', onUp)
+}
+
 export function Workspace(): ReactNode {
   const { t } = useTranslation()
   const {
@@ -52,8 +77,10 @@ export function Workspace(): ReactNode {
     showPreview,
     showProblems,
     splitRatio,
+    treeWidth,
     togglePanel,
     setSplitRatio,
+    setTreeWidth,
     setSettingsOpen,
     settingsOpen,
     saveActive,
@@ -63,8 +90,11 @@ export function Workspace(): ReactNode {
     showToast
   } = useApp()
   const splitRef = useRef<HTMLDivElement | null>(null)
+  const splitAreaRef = useRef<HTMLDivElement | null>(null)
   const lastPress = useRef({ time: 0, moved: false })
+  const treeLastPress = useRef({ time: 0, moved: false })
   const [panesWidth, setPanesWidth] = useState(0)
+  const [splitAreaWidth, setSplitAreaWidth] = useState(0)
   const [windowClass, setWindowClass] = useState(() => windowClassFor(window.innerWidth))
   const compact = windowClass === 'compact'
   const [compactTreeOpen, setCompactTreeOpen] = useState(false)
@@ -147,15 +177,34 @@ export function Workspace(): ReactNode {
 
   useEffect(() => {
     const node = splitRef.current
-    if (!node) return
+    const area = splitAreaRef.current
+    if (!node || !area) return
     setPanesWidth(node.getBoundingClientRect().width)
+    setSplitAreaWidth(area.getBoundingClientRect().width)
     const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (entry) setPanesWidth(entry.contentRect.width)
+      for (const entry of entries) {
+        if (entry.target === node) setPanesWidth(entry.contentRect.width)
+        else if (entry.target === area) setSplitAreaWidth(entry.contentRect.width)
+      }
     })
     observer.observe(node)
+    observer.observe(area)
     return () => observer.disconnect()
   }, [])
+
+  // Keep the stored files-pane width inside the current desktop split bounds.
+  // Compact windows show the tree as a fixed-width drawer, so they leave the
+  // persisted desktop width alone until the window widens again.
+  useEffect(() => {
+    if (compact || splitAreaWidth <= 0) return
+    const frame = window.requestAnimationFrame(() => {
+      const width = splitAreaRef.current?.getBoundingClientRect().width ?? splitAreaWidth
+      if (width <= 0) return
+      const clamped = clampTreeWidth(treeWidth, width)
+      if (clamped !== treeWidth) setTreeWidth(clamped)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [compact, splitAreaWidth, treeWidth, setTreeWidth])
 
   // A stored ratio that is too narrow for the current window collapses, so the
   // editor is never left in the clipped 100–319 px range after a resize. Wait
@@ -207,27 +256,52 @@ export function Workspace(): ReactNode {
     // The <webview> is a separate frame and can swallow pointer moves once the
     // cursor crosses into the preview. A full-window shield keeps every move in
     // the host document, so the drag stays smooth all the way to either edge.
-    const shield = document.createElement('div')
-    shield.className = 'resize-shield'
-    document.body.append(shield)
-
-    document.body.classList.add('is-resizing')
-
-    const onMove = (moveEvent: PointerEvent): void => {
+    installResizeShield((moveEvent) => {
       lastPress.current.moved = true
       const ratio = (moveEvent.clientX - rect.left) / rect.width
       setSplitRatio(snapSplitRatio(ratio, rect.width))
+    })
+  }
+
+  const startTreeResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const container = splitAreaRef.current
+    if (!container) return
+    event.preventDefault()
+
+    const now = performance.now()
+    const previous = treeLastPress.current
+    if (now - previous.time < 350 && !previous.moved) {
+      treeLastPress.current = { time: 0, moved: false }
+      setTreeWidth(DEFAULT_TREE_WIDTH)
+      return
     }
-    const onUp = (): void => {
-      document.body.classList.remove('is-resizing')
-      shield.removeEventListener('pointermove', onMove)
-      shield.removeEventListener('pointerup', onUp)
-      shield.removeEventListener('pointercancel', onUp)
-      shield.remove()
+    treeLastPress.current = { time: now, moved: false }
+
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) return
+
+    installResizeShield((moveEvent) => {
+      treeLastPress.current.moved = true
+      setTreeWidth(clampTreeWidth(moveEvent.clientX - rect.left, rect.width))
+    })
+  }
+
+  const resizeTreeByKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    const width = splitAreaRef.current?.getBoundingClientRect().width ?? splitAreaWidth
+    const step = event.shiftKey ? 64 : 16
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      setTreeWidth(clampTreeWidth(treeWidth - step, width))
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      setTreeWidth(clampTreeWidth(treeWidth + step, width))
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      setTreeWidth(clampTreeWidth(DEFAULT_TREE_WIDTH, width))
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      setTreeWidth(treeWidthLimits(width).max)
     }
-    shield.addEventListener('pointermove', onMove)
-    shield.addEventListener('pointerup', onUp)
-    shield.addEventListener('pointercancel', onUp)
   }
 
   const resizeByKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
@@ -260,6 +334,7 @@ export function Workspace(): ReactNode {
   }
 
   const editorCollapsed = showPreview && isEditorCollapsed(splitRatio, panesWidth)
+  const treeLimits = treeWidthLimits(splitAreaWidth)
   const errorCount = problems.filter((problem) => problem.severity === 'error').length
   const tagsVisible = compact ? compactTagsOpen : showTags
 
@@ -442,8 +517,30 @@ export function Workspace(): ReactNode {
         </nav>
 
         <div className="workspace__content">
-          <div className="workspace__split">
-            {!compact && showTree ? <FileTree /> : null}
+          <div
+            className="workspace__split"
+            ref={splitAreaRef}
+            style={{ '--tree-pane-width': `${treeWidth}px` } as CSSProperties}
+          >
+            {!compact && showTree ? (
+              <>
+                <FileTree />
+                <div
+                  className="tree-splitter"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={t('workspace.files')}
+                  aria-valuenow={Math.round(treeWidth)}
+                  aria-valuemin={Math.round(treeLimits.min)}
+                  aria-valuemax={Math.round(treeLimits.max)}
+                  tabIndex={0}
+                  onPointerDown={startTreeResize}
+                  onKeyDown={resizeTreeByKeyboard}
+                >
+                  <span className="splitter__grip" />
+                </div>
+              </>
+            ) : null}
 
             <div className="workspace__panes" ref={splitRef}>
               <div

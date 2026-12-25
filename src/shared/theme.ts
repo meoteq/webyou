@@ -76,6 +76,9 @@ const PREVIEW_ROLES: readonly [string, ThemeRole][] = [
 
 const schemeCache = new Map<string, ThemeSchemes>()
 
+/** Material 3 maximum contrast level used by the high-contrast mode. */
+export const HIGH_CONTRAST_LEVEL = 1
+
 function kebab(value: string): string {
   return value.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 }
@@ -104,14 +107,19 @@ export function resolveAccentColor(
 }
 
 /** Build both Material 3 Tonal Spot schemes from one source color. */
-export function createThemeSchemes(seed: string | null = DEFAULT_ACCENT_COLOR): ThemeSchemes {
+export function createThemeSchemes(
+  seed: string | null = DEFAULT_ACCENT_COLOR,
+  highContrast = false
+): ThemeSchemes {
   const accent = normalizeAccentColor(seed) ?? normalizeAccentColor(DEFAULT_ACCENT_COLOR)!
-  const cached = schemeCache.get(accent)
+  const cacheKey = `${accent}:${highContrast ? 'contrast' : 'normal'}`
+  const cached = schemeCache.get(cacheKey)
   if (cached) return cached
 
   const source = Hct.fromInt(argbFromHex(accent))
-  const lightScheme = new SchemeTonalSpot(source, false, 0)
-  const darkScheme = new SchemeTonalSpot(source, true, 0)
+  const contrastLevel = highContrast ? HIGH_CONTRAST_LEVEL : 0
+  const lightScheme = new SchemeTonalSpot(source, false, contrastLevel)
+  const darkScheme = new SchemeTonalSpot(source, true, contrastLevel)
   const light = {} as ThemeScheme
   const dark = {} as ThemeScheme
   for (const role of THEME_ROLES) {
@@ -119,7 +127,7 @@ export function createThemeSchemes(seed: string | null = DEFAULT_ACCENT_COLOR): 
     dark[role] = hexFromArgb(darkScheme[role])
   }
   const schemes: ThemeSchemes = { light, dark }
-  schemeCache.set(accent, schemes)
+  schemeCache.set(cacheKey, schemes)
   return schemes
 }
 
@@ -152,7 +160,16 @@ export function applyThemeVariables(
 }
 
 /** Colors of the native window frame and title-bar overlay. */
-export function windowColors(dark: boolean, accent?: string | null): WindowColors {
-  const scheme = createThemeSchemes(accent)[dark ? 'dark' : 'light']
+export function windowColors(
+  dark: boolean,
+  accent?: string | null,
+  highContrast = false
+): WindowColors {
+  const scheme = createThemeSchemes(accent, highContrast)[dark ? 'dark' : 'light']
   return { background: scheme.surface, foreground: scheme.onSurface }
+}
+
+/** Borders are always on in high-contrast mode and otherwise follow the setting. */
+export function effectiveBorders(borders: boolean, highContrast: boolean): boolean {
+  return highContrast || borders
 }

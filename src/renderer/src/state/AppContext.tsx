@@ -22,7 +22,12 @@ import type {
   TemplateId
 } from '@shared/types'
 import type { CreateProjectInput } from '@shared/api'
-import { clampRatio, DEFAULT_SPLIT_RATIO } from '@shared/layout'
+import {
+  clampRatio,
+  clampTreeWidth,
+  DEFAULT_SPLIT_RATIO,
+  DEFAULT_TREE_WIDTH
+} from '@shared/layout'
 import {
   basenameText,
   dirnameRelative,
@@ -35,6 +40,7 @@ import { errorKey } from '@shared/errors'
 import {
   applyThemeVariables,
   createThemeSchemes,
+  effectiveBorders,
   resolveAccentColor,
   windowColors
 } from '@shared/theme'
@@ -103,12 +109,15 @@ interface LayoutState {
   showPreview: boolean
   showProblems: boolean
   splitRatio: number
+  treeWidth: number
 }
 
 interface AppContextValue extends LayoutState {
   ready: boolean
   fatal: boolean
   settings: Settings
+  /** True when high contrast is explicitly on or follows an active system setting. */
+  highContrast: boolean
   appInfo: AppInfo | null
   project: ProjectInfo | null
   recent: RecentProject[]
@@ -156,6 +165,7 @@ interface AppContextValue extends LayoutState {
   setPanel: (panel: PanelName, open: boolean) => void
   togglePanel: (panel: PanelName) => void
   setSplitRatio: (ratio: number) => void
+  setTreeWidth: (width: number) => void
   setCreateOpen: (open: boolean) => void
   openCreate: (template?: TemplateId) => void
   setSettingsOpen: (open: boolean) => void
@@ -170,10 +180,11 @@ const DEFAULT_LAYOUT: LayoutState = {
   showTags: true,
   showPreview: true,
   showProblems: false,
-  splitRatio: DEFAULT_SPLIT_RATIO
+  splitRatio: DEFAULT_SPLIT_RATIO,
+  treeWidth: DEFAULT_TREE_WIDTH
 }
 
-const LAYOUT_KEYS: Record<PanelName, keyof Omit<LayoutState, 'splitRatio'>> = {
+const LAYOUT_KEYS: Record<PanelName, keyof Omit<LayoutState, 'splitRatio' | 'treeWidth'>> = {
   tree: 'showTree',
   tags: 'showTags',
   preview: 'showPreview',
@@ -197,7 +208,11 @@ function readLayout(): LayoutState {
       splitRatio:
         typeof parsed.splitRatio === 'number' && parsed.splitRatio >= 0 && parsed.splitRatio <= 1
           ? parsed.splitRatio
-          : DEFAULT_LAYOUT.splitRatio
+          : DEFAULT_LAYOUT.splitRatio,
+      treeWidth:
+        typeof parsed.treeWidth === 'number'
+          ? clampTreeWidth(parsed.treeWidth, 0)
+          : DEFAULT_LAYOUT.treeWidth
     }
   } catch {
     return DEFAULT_LAYOUT
@@ -281,8 +296,10 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const [settings, setSettings] = useState<Settings>({
     language: 'en',
     theme: 'system',
+    highContrast: 'system',
     dynamicColors: true,
     accentColor: '#215D8C',
+    borders: false,
     fontSize: 14,
     wordWrap: true,
     autoSaveDelay: 500
@@ -316,8 +333,22 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const [systemDark, setSystemDark] = useState(
     () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
   )
+  const [systemHighContrast, setSystemHighContrast] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(forced-colors: active)').matches ||
+        window.matchMedia?.('(prefers-contrast: more)').matches ||
+        false)
+  )
   const accentColor = resolveAccentColor(settings, systemAccent)
-  const colorSchemes = useMemo(() => createThemeSchemes(accentColor), [accentColor])
+  const highContrast =
+    settings.highContrast === 'on' ||
+    (settings.highContrast === 'system' && systemHighContrast)
+  const borders = effectiveBorders(settings.borders, highContrast)
+  const colorSchemes = useMemo(
+    () => createThemeSchemes(accentColor, highContrast),
+    [accentColor, highContrast]
+  )
   const isDarkTheme =
     settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
 
@@ -677,8 +708,10 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     applyLanguage(settings.language)
     document.documentElement.lang = settings.language
     document.documentElement.dataset.theme = settings.theme
+    document.documentElement.dataset.contrast = highContrast ? 'on' : 'off'
+    document.documentElement.dataset.borders = borders ? 'on' : 'off'
     document.title = i18n.t('app.name')
-  }, [settings.language, settings.theme])
+  }, [settings.language, settings.theme, highContrast, borders])
 
   useEffect(() => {
     applyThemeVariables(document.documentElement, colorSchemes, isDarkTheme)
@@ -692,9 +725,21 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   }, [])
 
   useEffect(() => {
-    const colors = windowColors(isDarkTheme, accentColor)
+    const forced = window.matchMedia('(forced-colors: active)')
+    const contrast = window.matchMedia('(prefers-contrast: more)')
+    const onChange = (): void => setSystemHighContrast(forced.matches || contrast.matches)
+    forced.addEventListener('change', onChange)
+    contrast.addEventListener('change', onChange)
+    return () => {
+      forced.removeEventListener('change', onChange)
+      contrast.removeEventListener('change', onChange)
+    }
+  }, [])
+
+  useEffect(() => {
+    const colors = windowColors(isDarkTheme, accentColor, highContrast)
     api.ui.setTitleBarColors({ color: colors.background, symbolColor: colors.foreground })
-  }, [api, isDarkTheme, accentColor])
+  }, [api, isDarkTheme, accentColor, highContrast])
 
   useEffect(() => {
     try {
@@ -1232,6 +1277,13 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     }))
   }
 
+  const setTreeWidth = (width: number): void => {
+    setLayout((previous) => ({
+      ...previous,
+      treeWidth: clampTreeWidth(width, 0)
+    }))
+  }
+
   const openCreate = (template: TemplateId = 'blank'): void => {
     setCreateTemplate(template)
     setCreateOpen(true)
@@ -1270,6 +1322,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     ready,
     fatal,
     settings,
+    highContrast,
     appInfo,
     project,
     recent,
@@ -1316,6 +1369,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     setPanel,
     togglePanel,
     setSplitRatio,
+    setTreeWidth,
     setCreateOpen,
     openCreate,
     setSettingsOpen,

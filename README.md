@@ -42,7 +42,7 @@ The interface comes in English and Russian and follows Material 3 Expressive: ca
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/problems.png" alt="Problems panel showing an HTML error"><br><sub>Problems panel. Errors come with a short explanation and a line number.</sub></td>
-    <td width="50%"><img src="docs/screenshots/settings-dark.png" alt="Settings dialog in the dark theme"><br><sub>Light, dark, or system theme, dynamic or custom accent color, plus font size, word wrap, and autosave delay.</sub></td>
+    <td width="50%"><img src="docs/screenshots/settings-dark.png" alt="Settings dialog in the dark theme"><br><sub>Light, dark, or system theme, dynamic or custom accent color, high contrast, optional borders, plus font size, word wrap, and autosave delay.</sub></td>
   </tr>
 </table>
 
@@ -53,6 +53,7 @@ The interface comes in English and Russian and follows Material 3 Expressive: ca
 - Two panes: a collapsible file tree, a tag shelf, editor tabs, a problems panel, and a live preview with a draggable splitter.
 - A CodeMirror 6 editor with highlighting for HTML, CSS, JavaScript, JSON, and PHP, plus autocomplete, word wrap, font size control, and a light or dark theme.
 - Material You dynamic color from the system accent when the OS provides one (Windows and macOS accents; on Linux: DankMaterialShell/matugen palettes, XDG Desktop Portal, KDE Plasma, GNOME/Cinnamon, and GTK themes), with accent presets and a custom color picker in Settings.
+- A high-contrast mode that follows the system preference by default, strengthens colors and focus outlines, and keeps panel borders on. Optional borders add thin outlines around panels, bars, and lists.
 - Autosave after a short pause (adjustable in Settings) and `Ctrl+S` when you prefer to save by hand.
 - Right-click menus. In the editor and in any text field you get Cut, Copy, Paste, Delete, and Select all, with their shortcuts shown. In the file tree, right-click a file or folder for its actions, or the empty space for New file, New folder, Refresh, and Collapse all.
 

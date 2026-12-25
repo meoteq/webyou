@@ -9,6 +9,21 @@
 
 export const DEFAULT_SPLIT_RATIO = 0.52
 
+/** Default width of the desktop files pane in pixels. */
+export const DEFAULT_TREE_WIDTH = 288
+
+/** The files pane never becomes narrower than this. */
+export const MIN_TREE_WIDTH = 240
+
+/** The files pane never becomes wider than this. */
+export const MAX_TREE_WIDTH = 520
+
+/** Splitter width plus the two flex gaps that sit beside the files pane. */
+export const TREE_SPLITTER_RESERVE = 40
+
+/** The editor/preview split keeps at least this much width next to the tree. */
+export const MIN_WORKSPACE_PANES_WIDTH = 360
+
 /**
  * Workspace window size classes. Breakpoints are tied to the content minimums
  * of the desktop layout, not to device labels. Below 1040px the files tree can
@@ -92,4 +107,32 @@ export function snapSplitRatio(ratio: number, containerWidth: number): number {
 export function isEditorCollapsed(ratio: number, containerWidth: number): boolean {
   if (!Number.isFinite(containerWidth) || containerWidth <= 0) return false
   return clampRatio(ratio) * containerWidth < MIN_EDITOR_WIDTH
+}
+
+export interface TreeWidthLimits {
+  min: number
+  max: number
+}
+
+/**
+ * Pixel bounds for the files pane. The maximum leaves enough room for the
+ * editor/preview split and the splitter gap next to the tree.
+ */
+export function treeWidthLimits(containerWidth: number): TreeWidthLimits {
+  if (!Number.isFinite(containerWidth) || containerWidth <= 0) {
+    return { min: MIN_TREE_WIDTH, max: MAX_TREE_WIDTH }
+  }
+  const available =
+    containerWidth - TREE_SPLITTER_RESERVE - MIN_WORKSPACE_PANES_WIDTH
+  return {
+    min: MIN_TREE_WIDTH,
+    max: Math.max(MIN_TREE_WIDTH, Math.min(MAX_TREE_WIDTH, available))
+  }
+}
+
+/** Clamps a files-pane width into the current container's pixel bounds. */
+export function clampTreeWidth(width: number, containerWidth: number): number {
+  if (!Number.isFinite(width)) return DEFAULT_TREE_WIDTH
+  const limits = treeWidthLimits(containerWidth)
+  return Math.round(Math.min(limits.max, Math.max(limits.min, width)))
 }
