@@ -42,6 +42,18 @@ const preloadTs = readFileSync(
   new URL('../../src/preload/index.ts', import.meta.url),
   'utf8'
 )
+const tooltipTsx = readFileSync(
+  new URL('../../src/renderer/src/components/Tooltip.tsx', import.meta.url),
+  'utf8'
+)
+const buttonTsx = readFileSync(
+  new URL('../../src/renderer/src/components/Button.tsx', import.meta.url),
+  'utf8'
+)
+const segmentedTsx = readFileSync(
+  new URL('../../src/renderer/src/components/Segmented.tsx', import.meta.url),
+  'utf8'
+)
 
 function stripCssComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -374,6 +386,22 @@ describe('tag shelf presentation', () => {
     expect(declarations(tooltip, 'position')).toEqual(['fixed'])
     expect(declarations(tooltip, 'pointer-events')).toEqual(['auto'])
     expect(declarations(tooltip, 'z-index')).toEqual(['1500'])
+  })
+})
+
+describe('tooltip presentation', () => {
+  it('uses one portaled tooltip that escapes clipping containers', () => {
+    const css = stripCssComments(appCss)
+    expect(css).not.toContain('[data-tooltip]')
+    expect(css).not.toContain('.md-tooltip-anchor')
+    expect(tooltipTsx).toContain('createPortal')
+    expect(tooltipTsx).toContain("case 'left'")
+    expect(tooltipTsx).toContain("case 'right'")
+    expect(css).toContain('.md-tooltip')
+    expect(buttonTsx).toContain('<Tooltip content={label} side={tooltipSide}>')
+    expect(buttonTsx).not.toContain('data-tooltip')
+    expect(codeEditorTsx).toContain('<Tooltip key={action.id} content={label} side="top">')
+    expect(segmentedTsx).toContain('<Tooltip key={option.id} content={option.label} side="bottom">')
   })
 })
 

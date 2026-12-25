@@ -6,6 +6,7 @@ import {
   expect,
   test,
   type ElectronApplication,
+  type Locator,
   type Page
 } from '@playwright/test'
 
@@ -94,6 +95,42 @@ async function createProject(
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.locator('.workspace')).toBeVisible()
   await expect(page.locator('.project-chip__name')).toHaveText(projectName)
+}
+
+async function expectPortalTooltip(page: Page, trigger: Locator, label: string): Promise<void> {
+  await page.mouse.move(4, 4)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await trigger.hover()
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toHaveText(label)
+  const layout = await tooltip.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    return {
+      parentIsBody: element.parentElement === document.body,
+      position: style.position,
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      hit: Boolean(hit?.closest('[role="tooltip"]'))
+    }
+  })
+  const viewport = await page.evaluate(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight
+  }))
+  expect(layout.parentIsBody).toBe(true)
+  expect(layout.position).toBe('fixed')
+  expect(layout.left).toBeGreaterThanOrEqual(0)
+  expect(layout.top).toBeGreaterThanOrEqual(0)
+  expect(layout.right).toBeLessThanOrEqual(viewport.width)
+  expect(layout.bottom).toBeLessThanOrEqual(viewport.height)
+  expect(layout.hit).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(tooltip).toHaveCount(0)
 }
 
 async function previewText(page: Page): Promise<string> {
@@ -2489,26 +2526,29 @@ test('keeps the files panel actions inside the panel in both languages', async (
   }
 })
 
-test('shows readable tooltips on dense panel buttons', async () => {
+test('shows readable portal tooltips on dense panel and edge buttons', async () => {
   const session = await launch()
   const { page } = session
   try {
     await createProject(session, 'Blank page', 'e2e-tooltip')
-    const button = page.locator('.tree-pane .pane__actions button').first()
+    const newFile = page.locator('.tree-pane .pane__actions button').first()
+    await expectPortalTooltip(page, newFile, 'New file')
 
-    // The hit-target pseudo-element used to share ::after with the tooltip,
-    // leaving a blank pill on hover instead of the label.
-    const hint = await button.evaluate((element) => {
-      const after = getComputedStyle(element, '::after')
-      return { content: after.content, width: Number.parseFloat(after.width) }
-    })
-    expect(hint.content).toBe('"New file"')
-    expect(hint.width).toBeGreaterThan(40)
+    // The problems button sits in an overflow-hidden bottom panel; its top
+    // tooltip used to be clipped by that panel.
+    const problemsButton = page.locator('.problems-panel__header .md-icon-button')
+    const problemsLabel = await problemsButton.getAttribute('aria-label')
+    if (!problemsLabel) throw new Error('problems button has no label')
+    await expectPortalTooltip(page, problemsButton, problemsLabel)
 
-    await button.hover()
-    await expect
-      .poll(() => button.evaluate((element) => getComputedStyle(element, '::after').opacity))
-      .toBe('1')
+    // Settings controls sit inside the scrolling dialog body; left/right
+    // tooltips must escape it instead of being cropped by the body edges.
+    await page.locator('.rail__item', { hasText: 'Settings' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const decreaseFont = dialog.getByRole('button', { name: 'Decrease font size' })
+    await expect(decreaseFont).toBeEnabled()
+    await expectPortalTooltip(page, decreaseFont, 'Decrease font size')
   } finally {
     await close(session)
   }

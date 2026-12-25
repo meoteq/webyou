@@ -1,15 +1,25 @@
 import {
-  useLayoutEffect,
+  cloneElement,
+  isValidElement,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type ReactNode
+  type FocusEvent as ReactFocusEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactElement,
+  type ReactNode,
+  type Ref
 } from 'react'
 import { createPortal } from 'react-dom'
+import { isKeyboardModality } from '../lib/focus-visible'
+
+type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
 
 interface TooltipProps {
   content: string
-  side?: 'top' | 'bottom'
+  side?: TooltipSide
   children: ReactNode
 }
 
@@ -18,24 +28,111 @@ interface TooltipPosition {
   top: number
 }
 
+interface TriggerProps {
+  ref?: Ref<HTMLElement>
+  onMouseEnter?: (event: ReactMouseEvent<HTMLElement>) => void
+  onMouseLeave?: (event: ReactMouseEvent<HTMLElement>) => void
+  onFocus?: (event: ReactFocusEvent<HTMLElement>) => void
+  onBlur?: (event: ReactFocusEvent<HTMLElement>) => void
+}
+
 const GAP = 8
 const MARGIN = 8
-const SHOW_DELAY = 400
+// Design decision: M3 publishes no tooltip timing; keep the reveal calm.
+const SHOW_DELAY = 450
 const HIDE_DELAY = 250
+
+const OPPOSITE_SIDE: Record<TooltipSide, TooltipSide> = {
+  top: 'bottom',
+  bottom: 'top',
+  left: 'right',
+  right: 'left'
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max))
 }
 
+function setRef(ref: Ref<HTMLElement> | undefined, node: HTMLElement | null): void {
+  if (typeof ref === 'function') ref(node)
+  else if (ref) ref.current = node
+}
+
+function place(
+  anchor: DOMRect,
+  tooltip: DOMRect,
+  side: TooltipSide,
+  viewportWidth: number,
+  viewportHeight: number
+): { left: number; top: number; fits: boolean } {
+  const maxLeft = Math.max(MARGIN, viewportWidth - tooltip.width - MARGIN)
+  const maxTop = Math.max(MARGIN, viewportHeight - tooltip.height - MARGIN)
+  const centeredLeft = anchor.left + anchor.width / 2 - tooltip.width / 2
+  const centeredTop = anchor.top + anchor.height / 2 - tooltip.height / 2
+
+  switch (side) {
+    case 'top': {
+      const top = anchor.top - GAP - tooltip.height
+      return {
+        left: clamp(centeredLeft, MARGIN, maxLeft),
+        top,
+        fits: top >= MARGIN
+      }
+    }
+    case 'bottom': {
+      const top = anchor.bottom + GAP
+      return {
+        left: clamp(centeredLeft, MARGIN, maxLeft),
+        top,
+        fits: top + tooltip.height <= viewportHeight - MARGIN
+      }
+    }
+    case 'left': {
+      const left = anchor.left - GAP - tooltip.width
+      return {
+        left,
+        top: clamp(centeredTop, MARGIN, maxTop),
+        fits: left >= MARGIN
+      }
+    }
+    case 'right': {
+      const left = anchor.right + GAP
+      return {
+        left,
+        top: clamp(centeredTop, MARGIN, maxTop),
+        fits: left + tooltip.width <= viewportWidth - MARGIN
+      }
+    }
+  }
+}
+
+function computePosition(anchor: DOMRect, tooltip: DOMRect, side: TooltipSide): TooltipPosition {
+  const viewportWidth = window.innerWidth
+  const viewportHeight = window.innerHeight
+  const maxLeft = Math.max(MARGIN, viewportWidth - tooltip.width - MARGIN)
+  const maxTop = Math.max(MARGIN, viewportHeight - tooltip.height - MARGIN)
+  const preferred = place(anchor, tooltip, side, viewportWidth, viewportHeight)
+  const chosen = preferred.fits
+    ? preferred
+    : place(anchor, tooltip, OPPOSITE_SIDE[side], viewportWidth, viewportHeight)
+  const fallback = chosen.fits ? chosen : preferred
+  return {
+    left: clamp(fallback.left, MARGIN, maxLeft),
+    top: clamp(fallback.top, MARGIN, maxTop)
+  }
+}
+
 /**
- * Accessible tooltip for controls whose content must stay visible inside the
- * window. The trigger keeps its own accessible name; the tooltip is portaled
- * so overflow-hidden panes cannot clip it, can be hovered, and closes on
- * Escape, blur, or pointer leave.
+ * Accessible tooltip for controls that must stay visible in any container.
+ * The trigger keeps its own accessible name; the tooltip is portaled to the
+ * body with fixed positioning so overflow-hidden panes and scrolling dialog
+ * bodies cannot clip it. It flips to the opposite side and clamps to the
+ * viewport, can be hovered, and closes on Escape, blur, or pointer leave.
  */
 export function Tooltip({ content, side = 'top', children }: TooltipProps): ReactNode {
-  const anchorRef = useRef<HTMLSpanElement | null>(null)
+  const anchorRef = useRef<HTMLElement | null>(null)
   const tooltipRef = useRef<HTMLDivElement | null>(null)
+  const childRef = useRef<Ref<HTMLElement> | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<TooltipPosition | null>(null)
   const showTimer = useRef<number | null>(null)
@@ -107,24 +204,13 @@ export function Tooltip({ content, side = 'top', children }: TooltipProps): Reac
       const anchor = anchorRef.current
       const tooltip = tooltipRef.current
       if (!anchor || !tooltip) return
-      const rect = anchor.getBoundingClientRect()
-      const tooltipRect = tooltip.getBoundingClientRect()
-      const above = rect.top - GAP - tooltipRect.height
-      const below = rect.bottom + GAP
-      let top = side === 'top' ? above : below
-      if (side === 'top' && top < MARGIN) {
-        top = below + tooltipRect.height > window.innerHeight - MARGIN ? above : below
-      } else if (side === 'bottom' && top + tooltipRect.height > window.innerHeight - MARGIN) {
-        top = above >= MARGIN ? above : below
-      }
-      top = clamp(top, MARGIN, window.innerHeight - tooltipRect.height - MARGIN)
-      const left = clamp(
-        rect.left + rect.width / 2 - tooltipRect.width / 2,
-        MARGIN,
-        window.innerWidth - tooltipRect.width - MARGIN
+      const next = computePosition(
+        anchor.getBoundingClientRect(),
+        tooltip.getBoundingClientRect(),
+        side
       )
       setPosition((current) =>
-        current && current.left === left && current.top === top ? current : { left, top }
+        current && current.left === next.left && current.top === next.top ? current : next
       )
     }
     update()
@@ -136,18 +222,41 @@ export function Tooltip({ content, side = 'top', children }: TooltipProps): Reac
     }
   }, [open, content, side])
 
+  const setAnchor = useCallback((node: HTMLElement | null) => {
+    anchorRef.current = node
+    setRef(childRef.current, node)
+  }, [])
+
+  if (!isValidElement(children)) return children
+  const child = children as ReactElement<TriggerProps>
+  const childProps = child.props
+  childRef.current = childProps.ref
+
+  const trigger = cloneElement(child, {
+    ref: setAnchor,
+    onMouseEnter: (event: ReactMouseEvent<HTMLElement>) => {
+      childProps.onMouseEnter?.(event)
+      show(false)
+    },
+    onMouseLeave: (event: ReactMouseEvent<HTMLElement>) => {
+      childProps.onMouseLeave?.(event)
+      hide(HIDE_DELAY)
+    },
+    onFocus: (event: ReactFocusEvent<HTMLElement>) => {
+      childProps.onFocus?.(event)
+      // Keyboard focus shows the tooltip immediately; clicking a control with
+      // the pointer should not leave a tooltip open after the click.
+      if (isKeyboardModality()) show(true)
+    },
+    onBlur: (event: ReactFocusEvent<HTMLElement>) => {
+      childProps.onBlur?.(event)
+      hide(0)
+    }
+  })
+
   return (
     <>
-      <span
-        ref={anchorRef}
-        className="md-tooltip-anchor"
-        onMouseEnter={() => show(false)}
-        onMouseLeave={() => hide(HIDE_DELAY)}
-        onFocus={() => show(true)}
-        onBlur={() => hide(0)}
-      >
-        {children}
-      </span>
+      {trigger}
       {open
         ? createPortal(
             <div

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { animateIndicator, type IndicatorRect } from '../lib/motion'
 import { Icon, type IconName } from './Icon'
+import { Tooltip } from './Tooltip'
 
 export interface SegmentedOption<T extends string> {
   id: T
@@ -85,9 +86,9 @@ export function SegmentedGroup<T extends string>({
       <span className="segmented__indicator" aria-hidden="true" />
       {options.map((option) => {
         const selected = option.id === value
-        return (
+        const button = (
           <button
-            key={option.id}
+            key={option.iconOnly ? undefined : option.id}
             type="button"
             className={`segmented__button${option.iconOnly ? ' segmented__button--icon' : ''}${
               selected ? ' is-selected' : ''
@@ -95,12 +96,18 @@ export function SegmentedGroup<T extends string>({
             aria-label={option.iconOnly ? option.label : undefined}
             aria-pressed={selected}
             data-selected={selected || undefined}
-            data-tooltip={option.iconOnly ? option.label : undefined}
             onClick={() => onChange(option.id)}
           >
             {option.icon ? <Icon name={option.icon} size={option.iconOnly ? 20 : 18} /> : null}
             {option.iconOnly ? null : <span>{option.label}</span>}
           </button>
+        )
+        return option.iconOnly ? (
+          <Tooltip key={option.id} content={option.label} side="bottom">
+            {button}
+          </Tooltip>
+        ) : (
+          button
         )
       })}
     </div>

@@ -22,7 +22,7 @@ function stripCssComments(css: string): string {
 describe('pointer focus guard', () => {
   it('clears stale focus-visible state before pointer focus runs', () => {
     expect(mainTsx).toContain('installPointerFocusGuard()')
-    expect(focusGuardTs).toMatch(/document\.addEventListener\(\s*'pointerdown'/)
+    expect(focusGuardTs).toMatch(/window\.addEventListener\(\s*'pointerdown'/)
     expect(focusGuardTs).toMatch(/active\.matches\(':focus-visible'\)/)
     expect(focusGuardTs).toContain('isTextEntry(active)')
     expect(focusGuardTs).toContain('active.blur()')
@@ -35,7 +35,7 @@ describe('pointer focus guard', () => {
     expect(focusGuardTs).toContain('isKeyboardModality')
     expect(focusGuardTs).toContain("inputModality = 'pointer'")
     expect(focusGuardTs).toContain("inputModality = 'keyboard'")
-    expect(focusGuardTs).toMatch(/document\.addEventListener\(\s*'keydown'/)
+    expect(focusGuardTs).toMatch(/window\.addEventListener\(\s*'keydown'/)
     expect(focusGuardTs).toContain('MODIFIER_KEYS')
     expect(menuTsx).toContain('isKeyboardModality')
     expect(menuTsx).toContain("keyboardMode ? ' is-keyboard' : ''")

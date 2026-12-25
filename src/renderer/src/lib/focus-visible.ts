@@ -51,7 +51,9 @@ function isTextEntry(element: Element): boolean {
  * inherited ring until the keyboard is actually used.
  */
 export function installPointerFocusGuard(): void {
-  document.addEventListener(
+  // Capture on window so overlays that stop propagation on Escape (menus,
+  // selects and tooltips) still update the modality before their handlers run.
+  window.addEventListener(
     'pointerdown',
     () => {
       inputModality = 'pointer'
@@ -64,7 +66,7 @@ export function installPointerFocusGuard(): void {
     true
   )
 
-  document.addEventListener(
+  window.addEventListener(
     'keydown',
     (event) => {
       if (MODIFIER_KEYS.has(event.key)) return

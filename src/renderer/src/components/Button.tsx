@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
+import { Tooltip } from './Tooltip'
 
 type ButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text' | 'elevated'
 
@@ -59,24 +60,24 @@ export function IconButton({
   const toggle = selected !== undefined || hasPressedProp
   const pressed = hasPressedProp ? ariaPressed : selected
   return (
-    <button
-      type={type}
-      aria-label={label}
-      aria-pressed={toggle ? pressed : undefined}
-      data-tooltip={label}
-      data-tooltip-side={tooltipSide}
-      className={`md-icon-button md-icon-button--${variant}${dense ? ' md-icon-button--dense' : ''}${
-        selected === true ? ' is-selected' : ''
-      }${className ? ` ${className}` : ''}`}
-      {...buttonProps}
-    >
-      <Icon name={icon} size={dense ? 20 : 24} />
-      {selected === true && selectedIndicator ? (
-        <span className="md-icon-button__check" aria-hidden="true">
-          <Icon name="check" size={12} />
-        </span>
-      ) : null}
-    </button>
+    <Tooltip content={label} side={tooltipSide}>
+      <button
+        type={type}
+        aria-label={label}
+        aria-pressed={toggle ? pressed : undefined}
+        className={`md-icon-button md-icon-button--${variant}${dense ? ' md-icon-button--dense' : ''}${
+          selected === true ? ' is-selected' : ''
+        }${className ? ` ${className}` : ''}`}
+        {...buttonProps}
+      >
+        <Icon name={icon} size={dense ? 20 : 24} />
+        {selected === true && selectedIndicator ? (
+          <span className="md-icon-button__check" aria-hidden="true">
+            <Icon name="check" size={12} />
+          </span>
+        ) : null}
+      </button>
+    </Tooltip>
   )
 }
 

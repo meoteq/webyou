@@ -57,6 +57,7 @@ import { insertTag as insertTagAt, insertMarkup as insertMarkupAt } from '@share
 import type { EditorHandle } from './editor-handle'
 import type { GotoTarget, OpenTab } from '../state/AppContext'
 import { Icon, type IconName } from '../components/Icon'
+import { Tooltip } from '../components/Tooltip'
 
 const FLOATING_ACTIONS: ReadonlyArray<{ id: TextEditAction; icon: IconName }> = [
   { id: 'cut', icon: 'cut' },
@@ -693,17 +694,16 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
               {FLOATING_ACTIONS.map((action) => {
                 const label = t(`textMenu.${action.id}`)
                 return (
-                  <button
-                    key={action.id}
-                    type="button"
-                    className="md-icon-button md-icon-button--dense md-floating-toolbar__button"
-                    aria-label={label}
-                    data-tooltip={label}
-                    data-tooltip-side="top"
-                    onClick={() => runFloatingAction(action.id)}
-                  >
-                    <Icon name={action.icon} size={20} />
-                  </button>
+                  <Tooltip key={action.id} content={label} side="top">
+                    <button
+                      type="button"
+                      className="md-icon-button md-icon-button--dense md-floating-toolbar__button"
+                      aria-label={label}
+                      onClick={() => runFloatingAction(action.id)}
+                    >
+                      <Icon name={action.icon} size={20} />
+                    </button>
+                  </Tooltip>
                 )
               })}
             </div>,

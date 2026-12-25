@@ -30,9 +30,6 @@
   --webyou-tree-indent: 12px;
   --webyou-editor-scroll-tail: 80px;
 
-  /* Design decision: plain tooltip reveal delay; M3 specifies no timing. */
-  --webyou-tooltip-delay: 450ms;
-
   /* Spatial and effects spring curves are generated into tokens.css from the
      M3 Expressive damping/stiffness tokens. */
 
@@ -194,68 +191,9 @@ button:disabled {
    Tooltips
    -------------------------------------------------------------------------- */
 
-[data-tooltip] {
-  position: relative;
-}
-
-[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  z-index: 1400;
-  left: 50%;
-  top: calc(100% + 8px);
-  transform: translate(-50%, 0);
-  background: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  font-family: var(--md-sys-typescale-plain);
-  font-size: var(--md-sys-typescale-body-small-size);
-  line-height: var(--md-sys-typescale-body-small-line);
-  font-weight: var(--md-sys-typescale-body-small-weight);
-  letter-spacing: var(--md-sys-typescale-body-small-tracking);
-  padding: var(--webyou-space-3) var(--webyou-space-4);
-  border-radius: var(--md-sys-shape-xs);
-  box-shadow: var(--md-sys-elevation-2);
-  max-width: 240px;
-  width: max-content;
-  white-space: normal;
-  text-align: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
-}
-
-[data-tooltip]:hover::after,
-[data-tooltip]:focus-visible::after {
-  opacity: 1;
-  transition-delay: var(--webyou-tooltip-delay);
-}
-
-[data-tooltip-side='top']::after {
-  top: auto;
-  bottom: calc(100% + 8px);
-  transform: translate(-50%, 0);
-}
-
-[data-tooltip-side='left']::after {
-  left: auto;
-  right: calc(100% + 8px);
-  top: 50%;
-  transform: translate(0, -50%);
-}
-
-[data-tooltip-side='right']::after {
-  left: calc(100% + 8px);
-  top: 50%;
-  transform: translate(0, -50%);
-}
-
-/* Portal tooltip for controls that need Escape dismissal, hoverability, and
-   viewport clamping; the component sets the fixed position. */
-.md-tooltip-anchor {
-  display: inline-flex;
-  max-width: 100%;
-}
-
+/* Portal tooltip for controls whose label must stay visible in any container.
+   Fixed positioning escapes overflow-hidden panes and scrolling dialog bodies;
+   the component flips and clamps it to the viewport. */
 .md-tooltip {
   position: fixed;
   z-index: 1500;
@@ -537,8 +475,8 @@ button:disabled {
       var(--webyou-motion-spatial-default-easing);
 }
 
-/* 40px standard icon buttons keep a 48px hit target. The tooltip uses ::after
-   for its text bubble, so the hit area stays on ::before. */
+/* 40px standard icon buttons keep a 48px hit target. Tooltips are portaled
+   separately, leaving ::before for the expanded hit area. */
 .md-icon-button::before {
   content: '';
   position: absolute;
@@ -5462,10 +5400,6 @@ body.is-resizing * {
     transition-delay: 0ms !important;
     animation-duration: 0.001ms !important;
     animation-delay: 0ms !important;
-  }
-
-  [data-tooltip]::after {
-    transition-delay: var(--webyou-tooltip-delay) !important;
   }
 
   .md-button,
