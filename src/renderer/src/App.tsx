@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { UpdaterState } from '@shared/types'
 import { Brand } from './components/Brand'
 import { Dialog } from './components/Dialog'
 import { Snackbar, WavyProgress } from './components/Feedback'
@@ -164,6 +165,68 @@ function SaveFailureDialog(): ReactNode {
   )
 }
 
+/**
+ * Offers to restart once an update has been downloaded and verified. Automatic
+ * updates open it as soon as the download finishes; the top chip reopens it.
+ */
+function UpdateDialog(): ReactNode {
+  const { t } = useTranslation()
+  const { updater, updateDialogOpen, closeUpdateDialog, restartUpdate } = useApp()
+  const lastShown = useRef<UpdaterState | null>(null)
+  if (updater.phase === 'ready' || updater.phase === 'installing') {
+    lastShown.current = updater
+  }
+  const shown = lastShown.current
+  if (!shown) return null
+  const installing = updater.phase === 'installing'
+  const open =
+    updateDialogOpen && (updater.phase === 'ready' || updater.phase === 'installing')
+  return (
+    <Dialog
+      open={open}
+      title={t('dialog.update.title')}
+      description={
+        shown.availableVersion
+          ? t('dialog.update.description', { version: shown.availableVersion })
+          : undefined
+      }
+      onClose={closeUpdateDialog}
+      dismissible={!installing}
+      actions={
+        <>
+          <button
+            type="button"
+            className="md-button md-button--text"
+            onClick={closeUpdateDialog}
+            disabled={installing}
+          >
+            {t('dialog.update.later')}
+          </button>
+          <button
+            type="button"
+            className="md-button md-button--filled"
+            onClick={() => void restartUpdate()}
+            disabled={installing}
+            data-autofocus
+          >
+            {installing ? t('dialog.update.installing') : t('dialog.update.restart')}
+          </button>
+        </>
+      }
+    >
+      <p className="md-dialog__message">{t('dialog.update.message')}</p>
+      {updater.error ? (
+        <p className="md-dialog__message update-dialog__error" role="alert">
+          {t(updater.error)}
+        </p>
+      ) : null}
+      {updater.requiresElevation ? (
+        <p className="md-body-small dialog-queue-note">{t('dialog.update.elevation')}</p>
+      ) : null}
+    </Dialog>
+  )
+}
+
 export default function App(): ReactNode {
   const { t } = useTranslation()
   const { ready, fatal, project } = useApp()
@@ -185,6 +248,7 @@ export default function App(): ReactNode {
       <SettingsDialog />
       <ConflictDialog />
       <SaveFailureDialog />
+      <UpdateDialog />
       <TextContextMenu />
       <ToastHost />
     </>

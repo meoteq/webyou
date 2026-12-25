@@ -740,6 +740,45 @@ button:disabled {
   );
 }
 
+/* Top-bar update pill: a filled tonal chip that follows the selected chip
+   full-pill shape while keeping the shared chip hit target and press morph. */
+.updater-chip {
+  border-width: 0;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.updater-chip:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-primary-container) calc(var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-primary-container)
+  );
+}
+
+.updater-chip:active:not(:disabled) {
+  border-radius: var(--md-sys-shape-sm);
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-primary-container) calc(var(--md-sys-state-pressed) * 100%),
+    var(--md-sys-color-primary-container)
+  );
+}
+
+.updater-chip:disabled {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 12%,
+    transparent
+  );
+  color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 38%,
+    transparent
+  );
+}
+
 /* --------------------------------------------------------------------------
    Inputs
    -------------------------------------------------------------------------- */
@@ -1668,6 +1707,11 @@ button:disabled {
 .dialog-queue-note {
   margin: var(--webyou-space-4) 0 0;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.update-dialog__error {
+  margin-top: var(--webyou-space-3);
+  color: var(--md-sys-color-error);
 }
 
 .save-failure-list {
@@ -4567,8 +4611,7 @@ body.is-resizing * {
     0 0 0 4px var(--md-sys-color-primary);
 }
 
-.color-swatch:focus-visible,
-.color-swatch--custom:has(input:focus-visible) {
+.color-swatch:focus-visible {
   outline: 3px solid var(--md-sys-color-secondary);
   outline-offset: 2px;
 }
@@ -4591,16 +4634,206 @@ body.is-resizing * {
   background: var(--swatch-color);
 }
 
-.color-swatch--custom input {
+/* In-app M3 Expressive color picker dialog: tonal surface controls, pill
+   tracks, a saturation/brightness plane, and live preview. */
+.color-picker-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--webyou-space-5);
+  min-width: 0;
+}
+
+.color-picker__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--webyou-space-4);
+}
+
+.color-picker__preview {
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--webyou-space-4);
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 var(--webyou-space-5);
+  border-radius: var(--md-sys-shape-lg);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--md-sys-color-outline) 30%, transparent),
+    var(--md-sys-elevation-1);
+}
+
+.color-picker__preview-sample {
+  font-family: var(--md-sys-typescale-brand);
+  font-size: var(--md-sys-typescale-title-large-size);
+  line-height: var(--md-sys-typescale-title-large-line);
+  font-weight: var(--md-sys-typescale-emphasized-title-large-weight);
+  letter-spacing: var(--md-sys-typescale-title-large-tracking);
+}
+
+.color-picker__preview-hex {
+  font-family: var(--md-sys-typescale-code);
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+}
+
+.color-picker__hex {
+  flex: 1 1 140px;
+  max-width: 172px;
+}
+
+.color-picker__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--webyou-space-2);
+  min-width: 0;
+}
+
+.color-picker__field-label {
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.color-picker__plane {
+  position: relative;
+  width: 100%;
+  height: 176px;
+  border-radius: var(--md-sys-shape-lg);
+  background:
+    linear-gradient(to top, rgb(0 0 0), transparent),
+    linear-gradient(to right, rgb(255 255 255), transparent),
+    hsl(var(--color-picker-hue) 100% 50%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-sys-color-outline) 35%, transparent);
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.color-picker__plane-thumb {
+  position: absolute;
+  top: var(--color-picker-y);
+  left: var(--color-picker-x);
+  width: 22px;
+  height: 22px;
+  border: 3px solid rgb(255 255 255);
+  border-radius: var(--md-sys-shape-full);
+  background: transparent;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    var(--md-sys-elevation-1);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.color-picker__sliders,
+.color-picker__rgb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--webyou-space-2);
+}
+
+.color-slider {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--webyou-space-4);
+  min-height: 40px;
+}
+
+.color-slider__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--md-sys-typescale-label-large-size);
+  line-height: var(--md-sys-typescale-label-large-line);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.color-slider__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 40px;
+}
+
+.color-slider__track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 16px;
+  border-radius: var(--md-sys-shape-full);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-sys-color-outline) 30%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.color-slider__input {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   width: 100%;
   height: 100%;
+  margin: 0;
   padding: 0;
-  border: 0;
+  appearance: none;
+  background: transparent;
   opacity: 0;
   cursor: pointer;
+  touch-action: none;
+}
+
+.color-slider__input:focus-visible {
+  outline: none;
+}
+
+.color-slider__thumb {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border: 3px solid rgb(255 255 255);
+  border-radius: var(--md-sys-shape-full);
+  background: transparent;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    var(--md-sys-elevation-1);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform var(--webyou-motion-spatial-fast-duration)
+    var(--webyou-motion-spatial-fast-easing);
+}
+
+.color-slider__input:focus-visible ~ .color-slider__thumb {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+.color-slider__input:active ~ .color-slider__thumb {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.color-slider__value {
+  text-align: right;
+  font-family: var(--md-sys-typescale-code);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .range-row {
@@ -5236,6 +5469,10 @@ body.is-resizing * {
   outline-width: 4px;
 }
 
+:root[data-contrast='on'] .color-slider__input:focus-visible ~ .color-slider__thumb {
+  outline-width: 4px;
+}
+
 :root[data-contrast='on'] .md-switch input:disabled + .md-switch__track {
   border-color: var(--md-sys-color-outline);
 }
@@ -5413,7 +5650,8 @@ body.is-resizing * {
   .md-slider__handle::before,
   .md-slider__handle::after,
   .md-slider__value,
-  .md-slider__focus-ring {
+  .md-slider__focus-ring,
+  .color-slider__thumb {
     transition: none !important;
   }
 

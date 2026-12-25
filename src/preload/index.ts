@@ -59,6 +59,13 @@ const api: WebYouApi = {
   php: {
     installRuntime: () => ipcRenderer.invoke(IPC.phpInstallRuntime)
   },
+  updater: {
+    state: () => ipcRenderer.invoke(IPC.updaterState),
+    check: () => ipcRenderer.invoke(IPC.updaterCheck),
+    install: () => ipcRenderer.invoke(IPC.updaterInstall),
+    restart: () => ipcRenderer.invoke(IPC.updaterRestart),
+    onStateChanged: (callback) => subscribe(IPC.updaterStateChanged, callback)
+  },
   lint: {
     php: (path) => ipcRenderer.invoke(IPC.lintPhp, path),
     html: (input) => ipcRenderer.invoke(IPC.lintHtml, input)

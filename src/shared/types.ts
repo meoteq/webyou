@@ -21,6 +21,31 @@ export interface Settings {
   fontSize: number
   wordWrap: boolean
   autoSaveDelay: number
+  /** Download and install updates automatically when GitHub has a newer version. */
+  autoUpdate: boolean
+  /** Check GitHub Releases for updates at startup. Always on with autoUpdate. */
+  checkUpdates: boolean
+}
+
+export type UpdaterPhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'ready'
+  | 'installing'
+  | 'error'
+
+export interface UpdaterState {
+  phase: UpdaterPhase
+  currentVersion: string
+  availableVersion: string | null
+  /** Download progress in percent while downloading, otherwise null. */
+  progress: number | null
+  /** Translation key describing the failure when phase is `error`. */
+  error: string | null
+  /** True when the install folder needs administrator permission. */
+  requiresElevation: boolean
 }
 
 export interface RecentProject {
@@ -189,5 +214,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appScale: 100,
   fontSize: 14,
   wordWrap: true,
-  autoSaveDelay: 500
+  autoSaveDelay: 500,
+  autoUpdate: true,
+  checkUpdates: true
 }

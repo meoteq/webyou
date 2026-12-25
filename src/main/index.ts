@@ -15,13 +15,14 @@ import { isHttpUrl } from '@shared/preview'
 import { resolveAccentColor, windowColors } from '@shared/theme'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types'
 import { registerIpc } from './ipc'
-import { getSettings } from './settings'
+import { getSettings, resolveDataDir } from './settings'
 import {
   acceptSystemAccent,
   cachedSystemAccent,
   refreshSystemAccent,
   watchAccentFiles
 } from './system-accent'
+import { Updater } from './updater'
 
 const APP_BAR_HEIGHT = 64
 const PREVIEW_PARTITION = 'persist:webyou-preview'
@@ -31,6 +32,9 @@ const FLUSH_TIMEOUT = 6000
 
 let mainWindow: BrowserWindow | null = null
 let currentSettings: Settings | null = null
+let updater: Updater | null = null
+let stopServices: (() => Promise<void>) | null = null
+let forceQuit = false
 
 /**
  * Asks the renderer to write every dirty tab. Without this the autosave timers
@@ -84,6 +88,35 @@ async function closeWithFlush(window: BrowserWindow, close: () => void): Promise
   }
 
   close()
+}
+
+/** Flush dirty tabs before an update restarts the app. */
+async function prepareRestartForUpdate(): Promise<boolean> {
+  const window = mainWindow
+  if (!window || window.isDestroyed()) return true
+  const { failed, responded } = await requestFlush(window)
+  if (window.isDestroyed()) return false
+  if (responded && failed > 0) {
+    const russian = currentSettings?.language === 'ru'
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      title: 'WebYou',
+      message: russian
+        ? 'Не удалось сохранить часть файлов.'
+        : 'Some files could not be saved.',
+      detail: russian
+        ? 'Если перезапустить сейчас, эти изменения будут потеряны.'
+        : 'Restarting now will lose those changes.',
+      buttons: russian
+        ? ['Перезапустить без сохранения', 'Отмена']
+        : ['Restart without saving', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true
+    })
+    if (response !== 0) return false
+  }
+  return true
 }
 
 function surfaceColors(): { background: string; foreground: string } {
@@ -286,7 +319,7 @@ function createWindow(): void {
   let allowClose = false
   let closePending = false
   window.on('close', (event) => {
-    if (allowClose) return
+    if (allowClose || forceQuit) return
     event.preventDefault()
     if (closePending) return
     closePending = true
@@ -353,8 +386,9 @@ function createWindow(): void {
     })
   }
 
-  registerIpc({
+  const services = registerIpc({
     window,
+    updater: updater ?? undefined,
     getStartupState: () =>
       currentSettings
         ? { settings: currentSettings, systemAccent: cachedSystemAccent() }
@@ -365,6 +399,7 @@ function createWindow(): void {
       applyWindowChrome(window)
     }
   })
+  stopServices = services.stop
 
   if (DEV_SERVER_URL) {
     void window.loadURL(DEV_SERVER_URL)
@@ -395,7 +430,33 @@ if (!hasLock) {
     currentSettings = settings
     if (settings) nativeTheme.themeSource = settings.theme
     await refreshSystemAccent()
+
+    // Packaged builds always check GitHub. The local feed override is a dev/E2E
+    // seam only, so an environment variable cannot redirect a shipped app.
+    const feedUrl = app.isPackaged ? undefined : process.env.WEBYOU_UPDATER_FEED?.trim() || undefined
+    updater = new Updater({
+      currentVersion: app.getVersion(),
+      feedUrl,
+      allowStartupCheck: app.isPackaged || Boolean(feedUrl),
+      canInstall: app.isPackaged,
+      getSettings: async () => currentSettings ?? (await getSettings()),
+      resolveDataDir,
+      broadcast: (state) => {
+        for (const target of BrowserWindow.getAllWindows()) {
+          if (!target.isDestroyed()) target.webContents.send(IPC.updaterStateChanged, state)
+        }
+      },
+      prepareRestart: prepareRestartForUpdate,
+      shutdownServices: async () => {
+        await stopServices?.()
+      },
+      quit: () => {
+        forceQuit = true
+        app.quit()
+      }
+    })
     createWindow()
+    void updater.startup()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

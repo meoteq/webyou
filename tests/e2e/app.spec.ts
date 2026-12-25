@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page
 } from '@playwright/test'
+import { startReleaseFeed } from './updater-feed'
 
 const appDir = process.cwd()
 
@@ -19,15 +20,27 @@ interface Session {
   projectsDir: string
 }
 
-async function launch(): Promise<Session> {
+interface LaunchOptions {
+  env?: Record<string, string>
+  settings?: Record<string, unknown>
+}
+
+async function launch(options: LaunchOptions = {}): Promise<Session> {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-data-'))
   const projectsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-projects-'))
+  if (options.settings) {
+    await fs.writeFile(
+      path.join(dataDir, 'settings.json'),
+      JSON.stringify(options.settings, null, 2),
+      'utf8'
+    )
+  }
   const app = await electron.launch({
     // A private user-data dir keeps the single-instance lock and the disk cache
     // away from a copy of WebYou the developer may already have open.
     args: [`--user-data-dir=${dataDir}`, '.'],
     cwd: appDir,
-    env: { ...process.env, WEBYOU_DATA_DIR: dataDir }
+    env: { ...process.env, WEBYOU_DATA_DIR: dataDir, ...options.env }
   })
   const page = await app.firstWindow()
   page.on('pageerror', (error) => console.error('[renderer]', error))
@@ -1617,7 +1630,27 @@ test('applies and remembers a custom accent color', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const reopened = page.getByRole('dialog')
     await expect(reopened.locator('.color-picker')).toBeVisible()
-    await reopened.locator('input[type="color"]').fill('#0f766e')
+    await reopened.getByRole('button', { name: 'Custom color', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Custom color' })).toBeVisible()
+    const colorPicker = page.getByRole('dialog', { name: 'Custom color' })
+    await expect(colorPicker.getByRole('slider', { name: 'Hue' })).toBeVisible()
+    await expect(colorPicker.getByRole('slider', { name: 'Red' })).toBeVisible()
+    await expect(colorPicker.getByRole('slider', { name: 'Green' })).toBeVisible()
+    await expect(colorPicker.getByRole('slider', { name: 'Blue' })).toBeVisible()
+
+    await colorPicker.getByLabel('HEX').fill('#123456')
+    await colorPicker.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+    await expect.poll(primary).toBe(purple)
+
+    await reopened.getByRole('button', { name: 'Custom color', exact: true }).click()
+    const reopenedPicker = page.getByRole('dialog', { name: 'Custom color' })
+    await reopenedPicker.getByLabel('HEX').fill('#0f766e')
+    await expect(reopenedPicker.getByRole('slider', { name: 'Red' })).toHaveValue('15')
+    await expect(reopenedPicker.getByRole('slider', { name: 'Green' })).toHaveValue('118')
+    await expect(reopenedPicker.getByRole('slider', { name: 'Blue' })).toHaveValue('110')
+    await reopenedPicker.getByRole('button', { name: 'Apply', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
     await expect.poll(primary).not.toBe(purple)
     await expect
       .poll(() =>
@@ -2662,5 +2695,229 @@ test('opens file actions on empty space in the files panel', async () => {
     ).toBeVisible()
   } finally {
     await close(session)
+  }
+})
+
+
+test('checks at startup and installs from the top update chip', async () => {
+  test.skip(
+    (process.platform !== 'win32' && process.platform !== 'linux') || process.arch !== 'x64'
+  )
+  const executableName = process.platform === 'win32' ? 'electron.exe' : 'electron'
+  const feed = await startReleaseFeed({ version: '99.0.0', executableName })
+  const session = await launch({
+    env: { WEBYOU_UPDATER_FEED: feed.latestUrl },
+    settings: { autoUpdate: false, checkUpdates: true }
+  })
+  try {
+    const { page } = session
+    const englishChip = page.getByRole('button', { name: 'Update available', exact: true })
+    await expect(englishChip).toBeVisible()
+    await expect(englishChip).toHaveClass(/md-chip/)
+    const chipStyle = await englishChip.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        height: element.getBoundingClientRect().height,
+        borderRadius: style.borderRadius,
+        background: style.backgroundColor
+      }
+    })
+    expect(chipStyle.height).toBeGreaterThanOrEqual(32)
+    expect(chipStyle.borderRadius).not.toBe('0px')
+    expect(chipStyle.background).not.toBe('rgba(0, 0, 0, 0)')
+
+    // Automatic updates are explicitly off here, so startup only checked the feed.
+    expect(feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
+    expect(feed.requests.filter((url) => url.startsWith('/download/'))).toHaveLength(0)
+
+    await page.getByRole('button', { name: 'Interface language', exact: true }).click()
+    const russianChip = page.getByRole('button', {
+      name: 'Доступно обновление',
+      exact: true
+    })
+    await expect(russianChip).toBeVisible()
+    await russianChip.click()
+
+    const dialog = page.getByRole('dialog', { name: 'Обновление готово' })
+    await expect(dialog).toBeVisible({ timeout: 30_000 })
+    await expect(dialog).toContainText('WebYou 99.0.0 готов к установке.')
+    await expect(dialog.getByRole('button', { name: 'Перезапустить сейчас' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Позже' })).toBeVisible()
+    expect(feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
+    expect(feed.requests).toContain(`/download/${feed.assetName}`)
+
+    const updatesDir = path.join(session.dataDir, 'updates')
+    const staged = (
+      await fs.readdir(updatesDir, { withFileTypes: true }).catch(() => [])
+    ).filter((entry) => entry.isDirectory())
+    expect(staged.length).toBeGreaterThan(0)
+
+    await dialog.getByRole('button', { name: 'Позже' }).click()
+    await expect(dialog).not.toBeVisible()
+    const restartChip = page.getByRole('button', {
+      name: 'Перезапустить для обновления',
+      exact: true
+    })
+    await expect(restartChip).toBeVisible()
+    await restartChip.click()
+    await expect(dialog).toBeVisible()
+
+    // Unpackaged test runs cannot replace app files, so the restart reports the
+    // user-facing error and leaves the dialog open instead of quitting.
+    await dialog.getByRole('button', { name: 'Перезапустить сейчас' }).click()
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Автоматические обновления недоступны для этой сборки WebYou.'
+    )
+    await expect(dialog).toBeVisible()
+    await expect(session.app.windows()).toHaveLength(1)
+  } finally {
+    await session?.app.close().catch(() => undefined)
+    await feed.close()
+    await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(session.projectsDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('makes no update requests when both update switches are off and enforces the toggle dependency', async () => {
+  test.skip(
+    (process.platform !== 'win32' && process.platform !== 'linux') || process.arch !== 'x64'
+  )
+  const executableName = process.platform === 'win32' ? 'electron.exe' : 'electron'
+  const feed = await startReleaseFeed({
+    version: '99.0.0',
+    executableName,
+    mode: 'no-update'
+  })
+  const session = await launch({
+    env: { WEBYOU_UPDATER_FEED: feed.latestUrl },
+    settings: { autoUpdate: false, checkUpdates: false }
+  })
+  try {
+    const { page } = session
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
+    await expect(dialog).toBeVisible()
+    const autoSwitch = dialog.getByRole('switch', { name: 'Automatic updates' })
+    const checkSwitch = dialog.getByRole('switch', { name: 'Check for updates' })
+    const checkNow = dialog.getByRole('button', { name: 'Check now' })
+
+    await expect(autoSwitch).not.toBeChecked()
+    await expect(checkSwitch).not.toBeChecked()
+    await expect(checkNow).toBeDisabled()
+    const updateSection = dialog.locator('.settings-section', { hasText: 'Updates' })
+    await expect(updateSection).toContainText('Update checks are turned off.')
+    await page.waitForTimeout(400)
+    expect(feed.requests).toHaveLength(0)
+
+    const autoRow = dialog.locator('.setting-row', {
+      has: page.locator('.md-title-small', { hasText: /^Automatic updates$/ })
+    })
+    const checkRow = dialog.locator('.setting-row', {
+      has: page.locator('.md-title-small', { hasText: /^Check for updates$/ })
+    })
+
+    // Turning checking on starts the check and leaves automatic updates off.
+    await checkRow.locator('.md-switch').click()
+    await expect(checkSwitch).toBeChecked()
+    await expect(autoSwitch).not.toBeChecked()
+    await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
+    await expect(checkNow).toBeEnabled()
+    await checkNow.click()
+    await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(2)
+
+    // Automatic updates force the dependent check switch on and lock it.
+    await autoRow.locator('.md-switch').click()
+    await expect(autoSwitch).toBeChecked()
+    await expect(checkSwitch).toBeChecked()
+    await expect(checkSwitch).toBeDisabled()
+    await expect(updateSection).toContainText('Automatic updates always check for new versions.')
+    const enabledSettings = await page.evaluate(async () => {
+      const api = (window as unknown as {
+        webyou: { settings: { get: () => Promise<{ autoUpdate: boolean; checkUpdates: boolean }> } }
+      }).webyou
+      return api.settings.get()
+    })
+    expect(enabledSettings).toMatchObject({ autoUpdate: true, checkUpdates: true })
+
+    // Turning automatic updates off keeps checking enabled and unlocks it.
+    await autoRow.locator('.md-switch').click()
+    await expect(autoSwitch).not.toBeChecked()
+    await expect(checkSwitch).toBeChecked()
+    await expect(checkSwitch).toBeEnabled()
+    await checkRow.locator('.md-switch').click()
+    await expect(checkSwitch).not.toBeChecked()
+    await expect(updateSection).toContainText('Update checks are turned off.')
+    const requestsAfterDisable = feed.requests.length
+    await page.waitForTimeout(250)
+    expect(feed.requests.length).toBe(requestsAfterDisable)
+  } finally {
+    await session?.app.close().catch(() => undefined)
+    await feed.close()
+    await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(session.projectsDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('downloads automatically by default and offers a restart', async () => {
+  test.skip(
+    (process.platform !== 'win32' && process.platform !== 'linux') || process.arch !== 'x64'
+  )
+  const executableName = process.platform === 'win32' ? 'electron.exe' : 'electron'
+  const feed = await startReleaseFeed({ version: '99.0.0', executableName })
+  const session = await launch({
+    env: { WEBYOU_UPDATER_FEED: feed.latestUrl }
+  })
+  try {
+    const { page } = session
+    const dialog = page.getByRole('dialog', { name: 'Update ready' })
+    await expect(dialog).toBeVisible({ timeout: 30_000 })
+    await expect(dialog).toContainText('WebYou 99.0.0 is ready to install.')
+    await expect(dialog.getByRole('button', { name: 'Restart now' })).toBeVisible()
+    expect(feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
+    expect(feed.requests).toContain(`/download/${feed.assetName}`)
+
+    const settings = await page.evaluate(async () => {
+      const api = (window as unknown as {
+        webyou: { settings: { get: () => Promise<{ autoUpdate: boolean; checkUpdates: boolean }> } }
+      }).webyou
+      return api.settings.get()
+    })
+    expect(settings).toMatchObject({ autoUpdate: true, checkUpdates: true })
+
+    await dialog.getByRole('button', { name: 'Later' }).click()
+    await expect(dialog).not.toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Restart to update', exact: true })
+    ).toBeVisible()
+  } finally {
+    await session?.app.close().catch(() => undefined)
+    await feed.close()
+    await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(session.projectsDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('shows an update check error in Settings without an update chip', async () => {
+  const feed = await startReleaseFeed({
+    version: '99.0.0',
+    executableName: process.platform === 'win32' ? 'electron.exe' : 'electron',
+    mode: 'error'
+  })
+  const session = await launch({ env: { WEBYOU_UPDATER_FEED: feed.latestUrl } })
+  try {
+    const { page } = session
+    await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
+    await expect(page.locator('.updater-chip')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Could not reach GitHub to check for updates.'
+    )
+  } finally {
+    await session?.app.close().catch(() => undefined)
+    await feed.close()
+    await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(session.projectsDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })

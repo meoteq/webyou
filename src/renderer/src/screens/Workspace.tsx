@@ -22,6 +22,7 @@ import {
 import { Brand } from '../components/Brand'
 import { IconButton } from '../components/Button'
 import { Icon, type IconName } from '../components/Icon'
+import { UpdateChip } from '../components/UpdateChip'
 import { Spinner } from '../components/Feedback'
 import { isExitAnimationEnd } from '../lib/motion'
 import { useExitPresence } from '../lib/useExitPresence'
@@ -435,6 +436,7 @@ export function Workspace(): ReactNode {
         </div>
 
         <div className="app-bar__actions">
+          <UpdateChip />
           <IconButton
             icon="save"
             label={t('actions.save')}

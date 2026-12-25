@@ -16,11 +16,13 @@ import {
   MIN_APP_SCALE
 } from '@shared/settings'
 import { Button, IconButton } from '../components/Button'
+import { ColorPicker } from '../components/ColorPicker'
 import { SegmentedGroup, type SegmentedOption } from '../components/Segmented'
 import { Dialog } from '../components/Dialog'
 import { Icon, type IconName } from '../components/Icon'
 import { Slider } from '../components/Slider'
 import { Switch } from '../components/Switch'
+import { Tooltip } from '../components/Tooltip'
 import { useApp } from '../state/AppContext'
 
 const THEMES: { id: ThemePreference; icon: IconName }[] = [
@@ -36,14 +38,27 @@ const LANGUAGES: readonly SegmentedOption<'ru' | 'en'>[] = [
 
 export function SettingsDialog(): ReactNode {
   const { t } = useTranslation()
-  const { settings, highContrast, settingsOpen, setSettingsOpen, updateSettings, appInfo, server } =
-    useApp()
+  const {
+    settings,
+    highContrast,
+    settingsOpen,
+    setSettingsOpen,
+    updateSettings,
+    appInfo,
+    server,
+    updater,
+    checkForUpdates
+  } = useApp()
   const [scale, setScale] = useState(settings.appScale)
   const [fontSize, setFontSize] = useState(settings.fontSize)
   const [delay, setDelay] = useState(settings.autoSaveDelay)
+  const [colorPickerOpen, setColorPickerOpen] = useState(false)
+  const [pickerColor, setPickerColor] = useState(settings.accentColor)
   const scaleTimer = useRef<number | null>(null)
   const fontTimer = useRef<number | null>(null)
   const delayTimer = useRef<number | null>(null)
+  const customColorRef = useRef<HTMLButtonElement | null>(null)
+  const pickerWasOpen = useRef(false)
   const themeButtons = useRef<Array<HTMLButtonElement | null>>([])
   const selectedThemeIndex = Math.max(
     THEMES.findIndex((theme) => theme.id === settings.theme),
@@ -80,6 +95,17 @@ export function SettingsDialog(): ReactNode {
   useEffect(() => {
     setDelay(settings.autoSaveDelay)
   }, [settings.autoSaveDelay])
+
+  useEffect(() => {
+    if (!settingsOpen) setColorPickerOpen(false)
+  }, [settingsOpen])
+
+  useEffect(() => {
+    if (pickerWasOpen.current && !colorPickerOpen && settingsOpen) {
+      customColorRef.current?.focus()
+    }
+    pickerWasOpen.current = colorPickerOpen
+  }, [colorPickerOpen, settingsOpen])
 
   useEffect(() => {
     return () => {
@@ -120,6 +146,21 @@ export function SettingsDialog(): ReactNode {
     const accentColor = normalizeAccentColor(value)
     if (accentColor) void updateSettings({ accentColor })
   }
+
+  const openCustomColor = (): void => {
+    setPickerColor(settings.accentColor)
+    setColorPickerOpen(true)
+  }
+
+  const closeCustomColor = (): void => {
+    setColorPickerOpen(false)
+  }
+
+  const applyCustomColor = (): void => {
+    setColorPickerOpen(false)
+    commitAccent(pickerColor)
+  }
+
   const customAccent = !ACCENT_PRESETS.some(
     (preset) => preset.color.toLowerCase() === settings.accentColor.toLowerCase()
   )
@@ -128,18 +169,56 @@ export function SettingsDialog(): ReactNode {
     ? t('settings.phpFound', { version: appInfo.phpVersion })
     : t('settings.phpMissing')
 
+  const updateStatus =
+    updater.phase === 'checking'
+      ? t('settings.checkingNow')
+      : updater.phase === 'downloading'
+        ? t('updater.downloading', { progress: Math.round(updater.progress ?? 0) })
+        : updater.phase === 'available' && updater.availableVersion
+          ? t('settings.updateAvailable', { version: updater.availableVersion })
+          : updater.phase === 'ready' && updater.availableVersion
+            ? t('settings.updateReady', { version: updater.availableVersion })
+            : updater.phase === 'installing'
+              ? t('updater.installing')
+              : updater.phase === 'error' && updater.error
+                ? t(updater.error)
+                : settings.autoUpdate || settings.checkUpdates
+                  ? t('settings.updateIdle')
+                  : t('settings.updateDisabled')
+  const updateBusy =
+    updater.phase === 'checking' || updater.phase === 'downloading' || updater.phase === 'installing'
+  const updatesEnabled = settings.autoUpdate || settings.checkUpdates
+
   return (
     <Dialog
       open={settingsOpen}
-      title={t('settings.title')}
-      onClose={() => setSettingsOpen(false)}
-      size="medium"
+      title={colorPickerOpen ? t('settings.customColor') : t('settings.title')}
+      description={colorPickerOpen ? t('settings.colorPickerHint') : undefined}
+      onClose={() => {
+        if (colorPickerOpen) setColorPickerOpen(false)
+        else setSettingsOpen(false)
+      }}
+      size={colorPickerOpen ? 'small' : 'medium'}
       actions={
-        <Button variant="text" onClick={() => setSettingsOpen(false)}>
-          {t('actions.close')}
-        </Button>
+        colorPickerOpen ? (
+          <>
+            <Button variant="text" onClick={closeCustomColor}>
+              {t('actions.cancel')}
+            </Button>
+            <Button variant="filled" onClick={applyCustomColor}>
+              {t('settings.applyColor')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="text" onClick={() => setSettingsOpen(false)}>
+            {t('actions.close')}
+          </Button>
+        )
       }
     >
+      {colorPickerOpen ? (
+        <ColorPicker value={pickerColor} onChange={setPickerColor} />
+      ) : (
       <div className="settings-form">
         <section className="settings-section">
           <h3 className="settings-section__title">{t('settings.appearance')}</h3>
@@ -272,18 +351,17 @@ export function SettingsDialog(): ReactNode {
                     />
                   )
                 })}
-                <label
-                  className={`color-swatch color-swatch--custom${customAccent ? ' is-selected' : ''}`}
-                  style={{ '--swatch-color': settings.accentColor } as CSSProperties}
-                  title={t('settings.customColor')}
-                >
-                  <input
-                    type="color"
-                    value={settings.accentColor}
+                <Tooltip content={t('settings.customColor')} side="top">
+                  <button
+                    ref={customColorRef}
+                    type="button"
+                    className={`color-swatch color-swatch--custom${customAccent ? ' is-selected' : ''}`}
+                    style={{ '--swatch-color': settings.accentColor } as CSSProperties}
                     aria-label={t('settings.customColor')}
-                    onChange={(event) => commitAccent(event.target.value)}
+                    aria-haspopup="dialog"
+                    onClick={openCustomColor}
                   />
-                </label>
+                </Tooltip>
               </div>
             </div>
           )}
@@ -391,6 +469,62 @@ export function SettingsDialog(): ReactNode {
         </section>
 
         <section className="settings-section">
+          <h3 className="settings-section__title">{t('settings.updates')}</h3>
+
+          <div className="setting-row">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.autoUpdate')}</p>
+              <p className="md-body-small">{t('settings.autoUpdateHint')}</p>
+            </div>
+            <Switch
+              checked={settings.autoUpdate}
+              label={t('settings.autoUpdate')}
+              onChange={(autoUpdate) =>
+                void updateSettings(
+                  autoUpdate ? { autoUpdate: true, checkUpdates: true } : { autoUpdate: false }
+                )
+              }
+            />
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.checkUpdates')}</p>
+              <p className="md-body-small">
+                {settings.autoUpdate
+                  ? t('settings.checkUpdatesLockedHint')
+                  : t('settings.checkUpdatesHint')}
+              </p>
+            </div>
+            <Switch
+              checked={settings.autoUpdate || settings.checkUpdates}
+              label={t('settings.checkUpdates')}
+              disabled={settings.autoUpdate}
+              onChange={(checkUpdates) => void updateSettings({ checkUpdates })}
+            />
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.updateStatus')}</p>
+              <p
+                className="md-body-small"
+                role={updater.phase === 'error' ? 'alert' : 'status'}
+              >
+                {updateStatus}
+              </p>
+            </div>
+            <Button
+              variant="tonal"
+              onClick={() => void checkForUpdates()}
+              disabled={!updatesEnabled || updateBusy}
+            >
+              {t('settings.checkNow')}
+            </Button>
+          </div>
+        </section>
+
+        <section className="settings-section">
           <h3 className="settings-section__title">{t('settings.about')}</h3>
           <dl className="about-list">
             <div className="about-list__row">
@@ -418,6 +552,7 @@ export function SettingsDialog(): ReactNode {
           </dl>
         </section>
       </div>
+      )}
     </Dialog>
   )
 }

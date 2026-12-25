@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.2.2-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
+  <img alt="Version" src="https://img.shields.io/badge/version-1.3.0-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="UI languages" src="https://img.shields.io/badge/UI-EN%20%7C%20RU-006494?style=for-the-badge&labelColor=1a2530">
@@ -56,6 +56,7 @@ The interface comes in English and Russian and follows Material 3 Expressive: ca
 - Application scale from 80% to 200% in Settings, remembered across launches.
 - A high-contrast mode that follows the system preference by default, strengthens colors and focus outlines, and keeps panel borders on. Optional borders add thin outlines around panels, bars, and lists.
 - Autosave after a short pause (adjustable in Settings) and `Ctrl+S` when you prefer to save by hand.
+- Built-in updates from GitHub Releases. Automatic updates are on by default: WebYou checks at startup, downloads a new version in the background, and asks to restart. With automatic updates off and checking on, an **Update available** pill appears at the top and installs when clicked. Settings has separate switches for automatic updates and startup checks; turning both off makes no update network requests. Downloads are checked against the release's SHA-256 digest, and your projects and settings stay in place. Replacing files in a protected folder asks for administrator permission (UAC on Windows, polkit on Linux).
 - Right-click menus. In the editor and in any text field you get Cut, Copy, Paste, Delete, and Select all, with their shortcuts shown. In the file tree, right-click a file or folder for its actions, or the empty space for New file, New folder, Refresh, and Collapse all.
 
 ### Writing HTML
@@ -79,7 +80,7 @@ Release archives are built for Windows (portable zip) and Linux (AppImage and ta
 
 ### Windows
 
-1. Download `WebYou-1.2.2-win-x64.zip` and unpack it into any folder, for example `C:\WebYou`. Keep the folder together: `resources/php` and `resources/templates` must stay next to the executable.
+1. Download `WebYou-1.3.0-win-x64.zip` and unpack it into any folder, for example `C:\WebYou`. Keep the folder together: `resources/php` and `resources/templates` must stay next to the executable.
 2. Run `WebYou.exe`.
 3. Windows SmartScreen may warn you about an unsigned application. Choose **More info**, then **Run anyway**. The app is not signed, so this is expected.
 4. Create a project from a template, or open an existing folder.
@@ -100,8 +101,8 @@ If PHP still can't start, the preview banner shows an **Install PHP** button. It
 
 The release page publishes two x64 archives:
 
-- `WebYou-1.2.2-linux-x86_64.AppImage`: make it executable with `chmod +x WebYou-1.2.2-linux-x86_64.AppImage` and run it.
-- `WebYou-1.2.2-linux-x64.tar.gz`: unpack it and run the `webyou` executable inside.
+- `WebYou-1.3.0-linux-x86_64.AppImage`: make it executable with `chmod +x WebYou-1.3.0-linux-x86_64.AppImage` and run it.
+- `WebYou-1.3.0-linux-x64.tar.gz`: unpack it and run the `webyou` executable inside.
 
 Both include a fully static PHP 8.4.23 build with `mbstring`, `fileinfo`, and `pdo_sqlite`. WebYou prefers that copy. If it can't start, WebYou falls back to a `php` on your `PATH`, and then to the static Node preview server.
 
@@ -134,7 +135,7 @@ On other platforms, skip `npm run fetch-php` and install PHP yourself if you wan
 | `npm run verify-php` | Checks that `resources/php` matches this platform and starts |
 | `npm run licenses` | Regenerates third-party notices |
 | `npm run theme` | Regenerates the static fallback M3 tokens and preview swatches from the default source color |
-| `npm run dist` | Windows portable zip: `dist/WebYou-1.2.2-win-x64.zip` (alias for `dist:win`) |
+| `npm run dist` | Windows portable zip: `dist/WebYou-1.3.0-win-x64.zip` (alias for `dist:win`) |
 | `npm run dist:win` | Builds the Windows zip |
 | `npm run dist:linux` | Builds the Linux AppImage and tar.gz into `dist/` |
 
@@ -182,13 +183,14 @@ tests/
 - Every file operation resolves the path in the main process and rejects anything outside the open project root.
 - A Content-Security-Policy header is applied to the application window. The development build relaxes it for Vite. The packaged build does not allow remote frames or external scripts.
 - IPC handlers accept only known channels and validate argument types and sizes.
+- The updater is the only optional network feature. It talks to GitHub Releases over HTTPS, accepts only GitHub asset URLs, verifies the asset's SHA-256 digest before unpacking, and keeps the downloaded archive in the writable data folder. Updates are disabled completely when both update switches are off.
 
 </details>
 
 <details>
 <summary>Tests and continuous integration</summary>
 
-Unit tests cover tag insertion and wrapping, generated tag markup, path containment, PHP lint and runtime parsing, the PHP server environment (including the Windows no-fork rule), and preview page selection. The Playwright suite launches the real Electron app in an isolated temporary data folder, creates a project from a template, edits the editor, waits for the preview to update, inserts a tag with the shelf, and checks that a PHP syntax error appears in the Problems panel.
+Unit tests cover tag insertion and wrapping, generated tag markup, path containment, PHP lint and runtime parsing, the PHP server environment (including the Windows no-fork rule), preview page selection, and updater version selection, archive extraction, and install scripts. The Playwright suite launches the real Electron app in an isolated temporary data folder, creates a project from a template, edits the editor, waits for the preview to update, inserts a tag with the shelf, checks that a PHP syntax error appears in the Problems panel, and exercises the updater through a local release feed.
 
 `.github/workflows/build.yml` runs on every push to `main`, on pull requests, and on tags:
 
@@ -196,7 +198,7 @@ Unit tests cover tag insertion and wrapping, generated tag markup, path containm
 | --- | --- | --- |
 | Checks | Ubuntu | `npm ci`, typecheck, unit tests |
 | End-to-end | Windows | Fetches PHP, builds, runs Playwright (traces saved on failure) |
-| Windows package | Windows | Fetches PHP, builds `dist/WebYou-1.2.2-win-x64.zip` |
+| Windows package | Windows | Fetches PHP, builds `dist/WebYou-1.3.0-win-x64.zip` |
 | Linux package | Ubuntu | Fetches static PHP, builds the AppImage and tar.gz |
 
 Pushing a tag such as `v1.0.0` publishes all archives to a GitHub Release. The workflow needs no secrets: builds are unsigned, and only the release job requests `contents: write`.
@@ -206,7 +208,8 @@ Pushing a tag such as `v1.0.0` publishes all archives to a GitHub Release. The w
 ### Known limitations
 
 - The PHP built-in server handles page requests one at a time, so a long script blocks other preview requests. That's fine for learning projects.
-- There is no Git, terminal, database, Composer, debugger, or auto-update.
+- There is no Git, terminal, database, Composer, or debugger.
+- Automatic updates support Windows x64 ZIP and Linux x64 AppImage/tar.gz builds. Other builds show that automatic updates are unavailable.
 - The portable archive is unsigned, and some antivirus products may take a close look at a local `php.exe` listening on `127.0.0.1`.
 - On some distributions the Linux AppImage needs FUSE 2 (`libfuse2` or `libfuse2t64`). The tarball has no such dependency.
 - The preview deliberately uses the Electron `<webview>` tag. If a future Electron version removes it, the fallback is `WebContentsView`, which would mean giving up drawing tag forms above the preview area.
@@ -223,9 +226,11 @@ The bundled PHP is a separate program under the PHP License 3.01 (`resources/lic
 
 ## Кратко по-русски
 
-WebYou: переносимая среда для первых шагов в веб-разработке. Установка не нужна: распакуйте `WebYou-1.2.2-win-x64.zip` в любую папку и запустите `WebYou.exe`.
+WebYou: переносимая среда для первых шагов в веб-разработке. Установка не нужна: распакуйте `WebYou-1.3.0-win-x64.zip` в любую папку и запустите `WebYou.exe`.
 
 Слева код с подсветкой и автосохранением, справа живой предпросмотр. Внутри уже есть PHP 8.4 и три шаблона: пустая страница, сайт-визитка и форма обратной связи. Интерфейс переключается между русским и английским, а тема бывает светлой, тёмной или системной.
+
+WebYou проверяет обновления на GitHub Releases при запуске. Автоматические обновления включены по умолчанию: новая версия скачивается в фоне и приложение предлагает перезапуститься. Если отключить автоматическую загрузку и оставить только проверку, вверху появляется кнопка «Доступно обновление», а установка запускается по нажатию. Если выключить обе настройки, приложение не обращается к сети для проверки обновлений. Скачанные файлы сверяются с SHA-256 из релиза, а проекты и настройки при обновлении сохраняются.
 
 ### Windows
 

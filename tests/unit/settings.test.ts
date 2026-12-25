@@ -8,6 +8,13 @@ import {
   sanitizeAppScale
 } from '../../src/shared/settings'
 
+describe('update setting defaults', () => {
+  it('enables automatic updates and update checks by default', () => {
+    expect(DEFAULT_SETTINGS.autoUpdate).toBe(true)
+    expect(DEFAULT_SETTINGS.checkUpdates).toBe(true)
+  })
+})
+
 describe('application scale settings', () => {
   it('defaults to 100%', () => {
     expect(DEFAULT_SETTINGS.appScale).toBe(DEFAULT_APP_SCALE)

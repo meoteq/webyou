@@ -49,7 +49,7 @@ describe('pointer focus guard', () => {
     expect(dialog).toContain('outline: none;')
     expect(css).toContain('.md-menu.is-keyboard .md-menu__item:focus-visible::before')
     expect(css).not.toMatch(/(?:^|\n)\.md-menu__item:focus-visible::before/)
-    expect(css).toContain('.color-swatch--custom:has(input:focus-visible)')
+    expect(css).toContain('.color-swatch:focus-visible')
     expect(css).not.toContain('.color-swatch--custom:focus-within')
   })
 })

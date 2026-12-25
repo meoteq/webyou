@@ -4,6 +4,7 @@ import type { RecentProject, TemplateId } from '@shared/types'
 import { Button, IconButton } from '../components/Button'
 import { Brand } from '../components/Brand'
 import { Icon, type IconName } from '../components/Icon'
+import { UpdateChip } from '../components/UpdateChip'
 import { useApp } from '../state/AppContext'
 
 const TEMPLATES: { id: TemplateId; icon: IconName; accent: 'primary' | 'secondary' | 'tertiary' }[] = [
@@ -73,6 +74,7 @@ export function StartScreen(): ReactNode {
       <header className="start-screen__bar">
         <Brand />
         <div className="start-screen__bar-actions">
+          <UpdateChip />
           <IconButton
             icon="globe"
             label={t('settings.language')}

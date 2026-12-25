@@ -21,8 +21,10 @@ import type {
   RecentProject,
   ServerStatus,
   Settings,
-  TemplateId
+  TemplateId,
+  UpdaterState
 } from '@shared/types'
+import { defaultUpdaterState } from '@shared/updater'
 import type { CreateProjectInput } from '@shared/api'
 import {
   clampRatio,
@@ -131,6 +133,13 @@ interface AppContextValue extends LayoutState {
   problems: Problem[]
   server: ServerStatus
   toast: ToastMessage | null
+  updater: UpdaterState
+  updateDialogOpen: boolean
+  openUpdateDialog: () => void
+  closeUpdateDialog: () => void
+  checkForUpdates: () => Promise<void>
+  installUpdate: () => Promise<void>
+  restartUpdate: () => Promise<void>
   /** First unresolved conflict; the dialog resolves them one at a time. */
   conflict: FileConflict | null
   conflictCount: number
@@ -321,6 +330,8 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     port: null,
     phpAvailable: false
   })
+  const [updater, setUpdater] = useState<UpdaterState>(() => defaultUpdaterState())
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [conflicts, setConflicts] = useState<FileConflict[]>([])
   const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null)
@@ -368,6 +379,8 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const refreshTreeRef = useRef<() => Promise<void>>(async () => undefined)
   const externalReloadRef = useRef<(event: FsChangedEvent) => void>(() => undefined)
   const queueSaveRef = useRef<(path: string) => Promise<boolean>>(async () => true)
+  const previousUpdaterPhase = useRef<UpdaterState['phase']>('idle')
+  const updaterEventSeq = useRef(0)
 
   tabsRef.current = tabs
   projectRef.current = project
@@ -383,6 +396,23 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   )
 
   const dismissToast = useCallback(() => setToast(null), [])
+
+  useEffect(() => {
+    const previous = previousUpdaterPhase.current
+    previousUpdaterPhase.current = updater.phase
+    if (updater.phase === 'ready' && previous !== 'ready' && updater.availableVersion) {
+      setUpdateDialogOpen(true)
+    } else if (
+      updater.phase === 'idle' ||
+      updater.phase === 'available' ||
+      updater.phase === 'error'
+    ) {
+      setUpdateDialogOpen(false)
+    }
+  }, [updater.phase, updater.availableVersion])
+
+  const openUpdateDialog = useCallback(() => setUpdateDialogOpen(true), [])
+  const closeUpdateDialog = useCallback(() => setUpdateDialogOpen(false), [])
 
   const clearSaveTimer = (path: string): void => {
     const timer = saveTimers.current.get(path)
@@ -778,11 +808,25 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   }, [activeTab?.path])
 
   useEffect(() => {
+    let disposed = false
     const offStatus = api.server.onStatusChanged((status) => setServer(status))
     const offProblems = api.server.onProblems((problems) => {
       setRuntimeProblems((previous) => mergeRuntimeProblems(previous, problems))
     })
     const offAccent = api.ui.onAccentColorChanged((color) => setSystemAccent(color))
+    const offUpdater = api.updater.onStateChanged((state) => {
+      updaterEventSeq.current += 1
+      setUpdater(state)
+    })
+    // Subscribe before reading the snapshot; if a startup check broadcasts
+    // while the snapshot is in flight, the event sequence discards the stale one.
+    const updaterSeq = updaterEventSeq.current
+    void api.updater
+      .state()
+      .then((state) => {
+        if (!disposed && updaterEventSeq.current === updaterSeq) setUpdater(state)
+      })
+      .catch(() => undefined)
     const offFs = api.project.onChanged((event) => {
       if (!projectRef.current) return
       if (treeTimer.current !== null) window.clearTimeout(treeTimer.current)
@@ -793,9 +837,11 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       externalReloadRef.current(event)
     })
     return () => {
+      disposed = true
       offStatus()
       offProblems()
       offAccent()
+      offUpdater()
       offFs()
     }
   }, [api])
@@ -1031,6 +1077,37 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     try {
       const next = await api.settings.set(patch)
       setSettings(next)
+    } catch (error) {
+      showToast(errorKey(error), 'error')
+    }
+  }
+
+  const checkForUpdates = async (): Promise<void> => {
+    try {
+      setUpdater(await api.updater.check())
+    } catch (error) {
+      showToast(errorKey(error), 'error')
+    }
+  }
+
+  const installUpdate = async (): Promise<void> => {
+    try {
+      const result = await api.updater.install()
+      setUpdater(result)
+      if (result.phase === 'error' && result.error) {
+        showToast(result.error, 'error')
+      }
+    } catch (error) {
+      showToast(errorKey(error), 'error')
+    }
+  }
+
+  const restartUpdate = async (): Promise<void> => {
+    try {
+      const result = await api.updater.restart()
+      if (result.status === 'started') {
+        setUpdater((previous) => ({ ...previous, phase: 'installing', error: null }))
+      }
     } catch (error) {
       showToast(errorKey(error), 'error')
     }
@@ -1337,6 +1414,13 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     problems,
     server,
     toast,
+    updater,
+    updateDialogOpen,
+    openUpdateDialog,
+    closeUpdateDialog,
+    checkForUpdates,
+    installUpdate,
+    restartUpdate,
     conflict,
     conflictCount: conflicts.length,
     saveFailure,

@@ -9,7 +9,8 @@ with the application.
 
 WebYou is an offline-first desktop IDE for people learning to build websites.
 Users write HTML, CSS, JavaScript, and PHP in a CodeMirror editor and see a live
-preview. There are no accounts, no cloud, no telemetry, and no auto-update.
+preview. There are no accounts, no cloud, and no telemetry. The built-in GitHub
+Releases updater is the only optional network feature.
 
 - Windows x64: portable ZIP with bundled PHP 8.4 (NTS, VS17).
 - Linux x64: AppImage and tar.gz with a fully static PHP 8.4.
@@ -94,8 +95,8 @@ tests/
 Three processes communicate only through a typed preload bridge and known IPC
 channels.
 
-- `src/main` owns the filesystem, the PHP child process, settings, and window
-  lifecycle. All file operations must go through it.
+- `src/main` owns the filesystem, the PHP child process, settings, the updater,
+  and window lifecycle. All file operations must go through it.
 - `src/preload` exposes a narrow typed API as `window.webyou`. Do not expose
   raw Electron or Node APIs to the renderer.
 - `src/renderer` is sandboxed React code. It must not import `node:path` or
@@ -141,8 +142,9 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 
 - Do not add features beyond what `README.md` describes unless explicitly
   asked. Keep changes consistent with the existing structure and naming.
-- Keep the app offline. Do not add telemetry, analytics, cloud calls,
-  auto-update, or external runtime dependencies.
+- Keep the app offline. Do not add telemetry, analytics, cloud calls, or
+  external runtime dependencies. The gated GitHub Releases updater is the
+  intentional network exception; keep it dependency-free.
 - All user-visible strings belong in both
   `src/renderer/src/i18n/en.json` and `ru.json`, with matching keys. No
   hard-coded UI text in components.
@@ -201,6 +203,43 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - Run `php -l` after saving a `.php` file. Parse both lint and runtime errors
   with `src/shared/php-errors.ts`. Clear stale runtime problems when the file
   is saved again.
+
+## Updates
+
+- The updater is custom and dependency-free in `src/main/updater`:
+  GitHub Releases API (`repos/meoteq/webyou/releases/latest`), archive
+  extraction (`archive.ts`), install helper (`install.ts`), and state machine
+  (`index.ts`).
+- Settings: `autoUpdate` defaults true and forces `checkUpdates = true`. Both
+  off means no update network requests and cancels in-flight
+  checks/downloads. Manual `check()`, `install()`, and `restart()` also
+  respect the switches.
+- When automatic updates are off and a release is available, `UpdateChip`
+  (`.md-chip.updater-chip` in the start screen and workspace app bar) shows
+  the available update and starts download/install on click. When automatic
+  updates are on, download starts automatically and `UpdateDialog` opens when
+  the update is staged; it flushes dirty tabs and offers a native confirmation
+  before discarding failed saves.
+- Select only assets matching this platform/arch and exact release version.
+  Production accepts only HTTPS GitHub asset URLs (including redirects),
+  requires the `sha256:<hex>` digest, verifies downloaded bytes, and rejects
+  archive traversal, symlinks, encryption, unsupported ZIP methods, and ZIP
+  CRC mismatches. Keep downloads and staging under the writable data folder
+  (`updates/`).
+- Install replaces app files in place, preserves `data/`, backs up and rolls
+  back inside the install folder, then relaunches. Protected install folders
+  use Windows UAC (elevated PowerShell helper) or Linux `pkexec`; the helper
+  writes its marker before waiting for the app PID. Launch the helper before
+  stopping services so a cancelled prompt leaves PHP running. Linux AppImage
+  replaces the file atomically; Linux tarball replaces the install directory;
+  Windows replaces the ZIP install folder.
+- `canInstall` is true only in packaged builds; dev/E2E runs can check,
+  download, and stage but cannot replace app files or relaunch.
+  `WEBYOU_UPDATER_FEED` is an unpackaged dev/E2E seam only; packaged builds
+  ignore it. The E2E feed lives in `tests/e2e/updater-feed.ts`.
+- Updater state broadcasts on `updater:state-changed`; renderer subscribes
+  before fetching its snapshot so a startup check cannot be missed. All
+  user-visible updater strings live in both i18n files.
 
 ## Preview
 
@@ -353,21 +392,24 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - Packaged: `data/` next to the executable when writable, otherwise
   `%APPDATA%\webyou` on Windows or `~/.config/webyou` on Linux.
 - `WEBYOU_DATA_DIR` overrides everything and is used by E2E and smoke tests.
-- Contents: `settings.json`, `recent-projects.json`, `php/php.ini`.
+- Contents: `settings.json`, `recent-projects.json`, `php/php.ini`; `updates/`
+  holds downloaded/staged updates and `install.log`.
 
 ## Tests
 
 Unit tests (`tests/unit`) cover pure helpers: tag insertion and markup, path
 containment, PHP environment and error parsing, preview page selection, panel
 layout limits, file-name rules, IPC/OS error keys, title-bar colors, dynamic
-color scheme generation and contrast, and the text context menu.
+color scheme generation and contrast, text context menu, and updater version
+selection, archive extraction, and install script execution.
 
 E2E tests (`tests/e2e/app.spec.ts`) launch the real Electron app with a
 temporary `WEBYOU_DATA_DIR`. They cover templates, editing and preview,
 tag insertion and undo, panel resizing, device widths, language and theme,
 dynamic and custom accent colors, PHP execution and syntax errors, save-on-close,
 conflicts, external changes, renames, deep trees, tab scrolling and keyboard navigation, connected button
-groups, the editor floating toolbar, title-bar behavior, and context menus.
+groups, the editor floating toolbar, title-bar behavior, context menus, and
+updater toggles, availability chip, download/staging dialog, and error states.
 
 E2E specifics:
 
@@ -375,6 +417,9 @@ E2E specifics:
 - Workers are 1; localStorage is cleared between scenarios.
 - `launch()` pins the default 1460×940 window after mapping so tiling window
   managers cannot change the initial layout class.
+- Updater E2E tests set `WEBYOU_UPDATER_FEED` to a local release feed from
+  `tests/e2e/updater-feed.ts`; unpackaged runs cannot install, so restart
+  error handling is tested instead of replacing app files.
 - Traces and screenshots are saved on failure.
 
 Do not hardcode test counts in documentation; read them from the test output.
@@ -420,7 +465,9 @@ documentation as a permanent constant.
 ## Known limitations
 
 - The PHP built-in server is single-threaded for page requests.
-- No Git, terminal, database, Composer, debugger, or auto-update.
+- No Git, terminal, database, Composer, or debugger.
+- Automatic updates support Windows x64 ZIP and Linux x64 AppImage/tar.gz
+  builds only; other platforms report automatic updates as unavailable.
 - Builds are unsigned; SmartScreen and some antivirus products may warn.
 - The AppImage needs FUSE 2 on some distributions; the tar.gz does not.
 

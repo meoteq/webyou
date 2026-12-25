@@ -25,6 +25,7 @@ import type {
 import { isHttpUrl } from '@shared/preview'
 import { parsePhpRuntimeOutput } from '@shared/php-errors'
 import { isInsideOrEqual } from '@shared/paths'
+import { defaultUpdaterState } from '@shared/updater'
 import { ProjectManager, createProjectFromTemplate } from '../project'
 import { PhpServer, findPhp, lintPhpFile, resetPhpCache } from '../php-server'
 import { installPhpRuntime } from '../php-runtime'
@@ -37,6 +38,7 @@ import {
   touchRecentProject
 } from '../settings'
 import { refreshSystemAccent } from '../system-accent'
+import type { Updater } from '../updater'
 
 const TEMPLATE_IDS: TemplateId[] = ['blank', 'business-card', 'php-form']
 const TEXT_EDIT_ACTIONS: TextEditAction[] = ['cut', 'copy', 'paste', 'delete', 'selectAll']
@@ -103,6 +105,7 @@ function hexColor(value: unknown): string {
 
 export interface IpcContext {
   window: BrowserWindow
+  updater?: Updater
   onSettingsChanged?: (settings: Settings) => void
   getStartupState?: () => StartupState | null
 }
@@ -110,9 +113,10 @@ export interface IpcContext {
 /** Register every renderer-facing channel once. All arguments are validated here. */
 export function registerIpc({
   window,
+  updater,
   onSettingsChanged,
   getStartupState
-}: IpcContext): void {
+}: IpcContext): { stop: () => Promise<void> } {
   let lastActiveFile: string | null = null
 
   const broadcast = (channel: string, payload: unknown): void => {
@@ -165,8 +169,25 @@ export function registerIpc({
     // The native title-bar overlay follows the app theme, not the OS theme.
     nativeTheme.themeSource = next.theme
     onSettingsChanged?.(next)
+    void updater?.syncSettings(next)
     return next
   })
+
+  ipcMain.handle(IPC.updaterState, async () =>
+    updater ? updater.getState() : defaultUpdaterState(app.getVersion())
+  )
+
+  ipcMain.handle(IPC.updaterCheck, async () =>
+    updater ? updater.check() : defaultUpdaterState(app.getVersion())
+  )
+
+  ipcMain.handle(IPC.updaterInstall, async () =>
+    updater ? updater.install() : defaultUpdaterState(app.getVersion())
+  )
+
+  ipcMain.handle(IPC.updaterRestart, async () =>
+    updater ? updater.restart() : { status: 'cancelled' as const }
+  )
 
   ipcMain.handle(IPC.projectOpen, async (): Promise<ProjectInfo | null> => {
     const result = await dialog.showOpenDialog(window, {
@@ -447,4 +468,8 @@ export function registerIpc({
   app.on('before-quit', () => {
     void server.stop()
   })
+
+  return {
+    stop: () => server.stop()
+  }
 }

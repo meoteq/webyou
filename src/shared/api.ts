@@ -16,7 +16,8 @@ import type {
   Settings,
   TemplateId,
   TextEditAction,
-  Language
+  Language,
+  UpdaterState
 } from './types'
 
 export interface CreateProjectInput {
@@ -102,6 +103,16 @@ export interface WebYouApi {
   php: {
     /** Install the bundled Microsoft Visual C++ runtime as a last resort. */
     installRuntime(): Promise<PhpRuntimeInstallResult>
+  }
+  updater: {
+    state(): Promise<UpdaterState>
+    /** Check GitHub Releases now; respects the update settings. */
+    check(): Promise<UpdaterState>
+    /** Download, verify, and stage the available update. */
+    install(): Promise<UpdaterState>
+    /** Flush, replace the app files, and restart WebYou. */
+    restart(): Promise<{ status: 'cancelled' | 'started' }>
+    onStateChanged(callback: (state: UpdaterState) => void): Unsubscribe
   }
   lint: {
     php(path: string): Promise<LintResult>

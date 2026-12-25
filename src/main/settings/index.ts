@@ -76,12 +76,31 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
   }
 }
 
+let temporaryCounter = 0
+
 async function writeJson(file: string, value: unknown): Promise<void> {
   const directory = path.dirname(file)
   await fs.mkdir(directory, { recursive: true })
-  const temporary = `${file}.${process.pid}.tmp`
-  await fs.writeFile(temporary, JSON.stringify(value, null, 2), 'utf8')
-  await fs.rename(temporary, file)
+  const temporary = `${file}.${process.pid}.${Date.now()}.${++temporaryCounter}.tmp`
+  try {
+    await fs.writeFile(temporary, JSON.stringify(value, null, 2), 'utf8')
+    await fs.rename(temporary, file)
+  } catch (error) {
+    await fs.unlink(temporary).catch(() => undefined)
+    throw error
+  }
+}
+
+let mutationQueue: Promise<void> = Promise.resolve()
+
+/** Serialize read-modify-write mutations so rapid changes are not lost or raced. */
+function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
+  const result = mutationQueue.then(task, task)
+  mutationQueue = result.then(
+    () => undefined,
+    () => undefined
+  )
+  return result
 }
 
 function sanitizeSettings(raw: Partial<Settings>): Settings {
@@ -107,6 +126,13 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     typeof raw.autoSaveDelay === 'number' && raw.autoSaveDelay >= 150 && raw.autoSaveDelay <= 3000
       ? Math.round(raw.autoSaveDelay)
       : defaults.autoSaveDelay
+  const autoUpdate = typeof raw.autoUpdate === 'boolean' ? raw.autoUpdate : defaults.autoUpdate
+  // Automatic updates always require checking, so the dependent switch stays on.
+  const checkUpdates = autoUpdate
+    ? true
+    : typeof raw.checkUpdates === 'boolean'
+      ? raw.checkUpdates
+      : defaults.checkUpdates
   return {
     language,
     theme,
@@ -117,7 +143,9 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     appScale,
     fontSize,
     wordWrap,
-    autoSaveDelay
+    autoSaveDelay,
+    autoUpdate,
+    checkUpdates
   }
 }
 
@@ -127,12 +155,14 @@ export async function getSettings(): Promise<Settings> {
   return sanitizeSettings(raw)
 }
 
-export async function setSettings(patch: Partial<Settings>): Promise<Settings> {
-  const current = await getSettings()
-  const next = sanitizeSettings({ ...current, ...patch })
-  const dir = await resolveDataDir()
-  await writeJson(path.join(dir, SETTINGS_FILE), next)
-  return next
+export function setSettings(patch: Partial<Settings>): Promise<Settings> {
+  return enqueueMutation(async () => {
+    const current = await getSettings()
+    const next = sanitizeSettings({ ...current, ...patch })
+    const dir = await resolveDataDir()
+    await writeJson(path.join(dir, SETTINGS_FILE), next)
+    return next
+  })
 }
 
 function sanitizeRecent(raw: unknown): RecentProject[] {
@@ -154,17 +184,24 @@ export async function getRecentProjects(): Promise<RecentProject[]> {
   return sanitizeRecent(await readJson(path.join(dir, RECENT_FILE), []))
 }
 
-export async function touchRecentProject(project: RecentProject): Promise<RecentProject[]> {
-  const existing = await getRecentProjects()
-  const next = [project, ...existing.filter((item) => item.path !== project.path)].slice(0, MAX_RECENT)
-  const dir = await resolveDataDir()
-  await writeJson(path.join(dir, RECENT_FILE), next)
-  return next
+export function touchRecentProject(project: RecentProject): Promise<RecentProject[]> {
+  return enqueueMutation(async () => {
+    const existing = await getRecentProjects()
+    const next = [project, ...existing.filter((item) => item.path !== project.path)].slice(
+      0,
+      MAX_RECENT
+    )
+    const dir = await resolveDataDir()
+    await writeJson(path.join(dir, RECENT_FILE), next)
+    return next
+  })
 }
 
-export async function removeRecentProject(projectPath: string): Promise<RecentProject[]> {
-  const next = (await getRecentProjects()).filter((item) => item.path !== projectPath)
-  const dir = await resolveDataDir()
-  await writeJson(path.join(dir, RECENT_FILE), next)
-  return next
+export function removeRecentProject(projectPath: string): Promise<RecentProject[]> {
+  return enqueueMutation(async () => {
+    const next = (await getRecentProjects()).filter((item) => item.path !== projectPath)
+    const dir = await resolveDataDir()
+    await writeJson(path.join(dir, RECENT_FILE), next)
+    return next
+  })
 }
