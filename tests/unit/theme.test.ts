@@ -274,6 +274,14 @@ describe('settings dialog presentation', () => {
   })
 })
 
+describe('editor selection presentation', () => {
+  it('clips the active line band to the selection content box', () => {
+    const activeLine =
+      /'\.cm-activeLine': \{([\s\S]*?)\n  \},/.exec(codeEditorTsx)?.[1] ?? ''
+    expect(activeLine).toContain("backgroundClip: 'content-box'")
+  })
+})
+
 describe('tag shelf presentation', () => {
   it('styles tag actions as pressable buttons with state layers', () => {
     const css = stripCssComments(appCss)

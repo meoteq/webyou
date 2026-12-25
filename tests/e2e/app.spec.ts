@@ -458,6 +458,47 @@ test('shows a floating toolbar above selected editor text', async () => {
   }
 })
 
+test('keeps the floating toolbar in view after Select all on a long document', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-toolbar-select-all')
+    const editor = page.locator('.cm-content')
+    await editor.click()
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('Shift+End')
+
+    const toolbar = page.getByRole('toolbar', { name: 'Text actions' })
+    await expect(toolbar).toBeVisible()
+    await toolbar.getByRole('button', { name: 'Select all', exact: true }).click()
+    await expect(toolbar).toBeVisible()
+
+    const geometry = await page.evaluate(() => {
+      const toolbarElement = document.querySelector('.md-floating-toolbar')
+      const editorElement = document.querySelector('.code-editor')
+      if (!toolbarElement || !editorElement) return null
+      const toolbarRect = toolbarElement.getBoundingClientRect()
+      const editorRect = editorElement.getBoundingClientRect()
+      return {
+        top: toolbarRect.top,
+        bottom: toolbarRect.bottom,
+        editorTop: editorRect.top,
+        editorBottom: editorRect.bottom,
+        windowHeight: window.innerHeight,
+        selections: document.querySelectorAll('.cm-selectionBackground').length
+      }
+    })
+    expect(geometry).not.toBeNull()
+    expect(geometry!.selections).toBeGreaterThan(1)
+    expect(geometry!.top).toBeGreaterThanOrEqual(geometry!.editorTop - 1)
+    expect(geometry!.bottom).toBeLessThanOrEqual(
+      Math.min(geometry!.editorBottom, geometry!.windowHeight) + 1
+    )
+  } finally {
+    await close(session)
+  }
+})
+
 test('keeps the slider tooltip and state layer unscaled while dragging', async () => {
   const session = await launch()
   const { page } = session
@@ -2112,6 +2153,23 @@ test('keeps the dark theme selection readable in the code editor', async () => {
       /\/\s*([\d.]+)\s*\)/.exec(background) ?? /rgba\([^)]*,\s*([\d.]+)\s*\)/.exec(background)
     expect(alphaMatch).not.toBeNull()
     expect(Number(alphaMatch?.[1])).toBeCloseTo(0.22, 2)
+
+    // The active-line band must align with the selection content box instead
+    // of extending into the line's left padding as a visible notch.
+    await expect(page.locator('.cm-activeLine')).toHaveCSS('background-clip', 'content-box')
+    const alignment = await page.evaluate(() => {
+      const line = document.querySelector('.cm-activeLine')
+      const selection = document.querySelector('.cm-selectionBackground')
+      if (!line || !selection) return null
+      const lineRect = line.getBoundingClientRect()
+      const paddingLeft = Number.parseFloat(getComputedStyle(line).paddingLeft)
+      return {
+        lineContentLeft: lineRect.left + paddingLeft,
+        selectionLeft: selection.getBoundingClientRect().left
+      }
+    })
+    expect(alignment).not.toBeNull()
+    expect(alignment!.selectionLeft).toBeCloseTo(alignment!.lineContentLeft, 0)
   } finally {
     await close(session)
   }

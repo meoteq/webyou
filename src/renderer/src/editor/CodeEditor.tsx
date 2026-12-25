@@ -64,6 +64,11 @@ const FLOATING_ACTIONS: ReadonlyArray<{ id: TextEditAction; icon: IconName }> = 
   { id: 'selectAll', icon: 'selectAll' }
 ]
 
+// Matches .md-floating-toolbar: 32px dense buttons + 4px top/bottom padding.
+const TOOLBAR_HEIGHT = 40
+const TOOLBAR_GAP = 8
+const VIEWPORT_MARGIN = 8
+
 // Syntax emphasis is fixed code highlighting rather than a UI type role.
 const highlightStyle = HighlightStyle.define([
   { tag: t.keyword, color: 'var(--md-sys-color-tertiary)', fontWeight: '600' },
@@ -118,7 +123,11 @@ const editorThemeSpec = {
   },
   '.cm-activeLine': {
     backgroundColor:
-      'color-mix(in srgb, var(--md-sys-color-primary) calc(var(--webyou-state-active-line) * 100%), transparent)'
+      'color-mix(in srgb, var(--md-sys-color-primary) calc(var(--webyou-state-active-line) * 100%), transparent)',
+    // drawSelection() starts line selections after the line's horizontal
+    // padding. Clip the active-line band to the same content box so it does
+    // not stick out as a lighter notch beside the selection.
+    backgroundClip: 'content-box'
   },
   // drawSelection() paints an overlay layer whose focused selector is more
   // specific than a plain `.cm-selectionBackground` rule. Match its structure,
@@ -330,18 +339,39 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
       const right = Math.max(start.right, end.right)
       const top = Math.min(start.top, end.top)
       const bottom = Math.max(start.bottom, end.bottom)
-      if (bottom < 0 || top > window.innerHeight) {
+      const hostRect = hostRef.current?.getBoundingClientRect()
+      const editorTop = Math.max(VIEWPORT_MARGIN, (hostRect?.top ?? 0) + 4)
+      const editorBottom = Math.min(
+        window.innerHeight - VIEWPORT_MARGIN,
+        hostRect ? hostRect.bottom - 4 : window.innerHeight - VIEWPORT_MARGIN
+      )
+      const visibleTop = Math.max(top, editorTop)
+      const visibleBottom = Math.min(bottom, editorBottom)
+      if (visibleBottom < editorTop || visibleTop > editorBottom || editorBottom <= editorTop) {
         setToolbar(null)
         return
       }
       const center = (left + right) / 2
       const clampedLeft = Math.max(60, Math.min(window.innerWidth - 60, center))
-      const editorTop = hostRef.current?.getBoundingClientRect().top ?? 0
-      const aboveTop = top - 48
-      setToolbar({
-        left: clampedLeft,
-        top: aboveTop >= Math.max(8, editorTop + 4) ? aboveTop : bottom + 8
-      })
+      const aboveTop = visibleTop - TOOLBAR_HEIGHT - TOOLBAR_GAP
+      let toolbarTop: number
+      if (aboveTop >= editorTop) {
+        toolbarTop = aboveTop
+      } else {
+        const belowTop = visibleBottom + TOOLBAR_GAP
+        if (belowTop + TOOLBAR_HEIGHT <= editorBottom) {
+          toolbarTop = belowTop
+        } else {
+          // The selection fills the visible editor (Select all): keep the
+          // toolbar in view near the top of the selection instead of anchoring
+          // it to the off-screen end of the document.
+          toolbarTop = Math.max(
+            editorTop,
+            Math.min(visibleTop + TOOLBAR_GAP, editorBottom - TOOLBAR_HEIGHT)
+          )
+        }
+      }
+      setToolbar({ left: clampedLeft, top: toolbarTop })
     } catch {
       setToolbar(null)
     }
