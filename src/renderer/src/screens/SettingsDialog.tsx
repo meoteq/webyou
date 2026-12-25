@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ThemePreference } from '@shared/types'
 import { ACCENT_PRESETS, normalizeAccentColor } from '@shared/theme'
@@ -29,6 +36,30 @@ export function SettingsDialog(): ReactNode {
   const [delay, setDelay] = useState(settings.autoSaveDelay)
   const fontTimer = useRef<number | null>(null)
   const delayTimer = useRef<number | null>(null)
+  const themeButtons = useRef<Array<HTMLButtonElement | null>>([])
+  const selectedThemeIndex = Math.max(
+    THEMES.findIndex((theme) => theme.id === settings.theme),
+    0
+  )
+
+  const onThemeKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    let next = index
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      next = (index + 1) % THEMES.length
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      next = (index - 1 + THEMES.length) % THEMES.length
+    } else if (event.key === 'Home') {
+      next = 0
+    } else if (event.key === 'End') {
+      next = THEMES.length - 1
+    } else {
+      return
+    }
+    event.preventDefault()
+    const theme = THEMES[next]
+    if (theme) void updateSettings({ theme: theme.id })
+    themeButtons.current[next]?.focus()
+  }
 
   useEffect(() => {
     setFontSize(settings.fontSize)
@@ -110,24 +141,35 @@ export function SettingsDialog(): ReactNode {
               <p className="md-title-small">{t('settings.theme')}</p>
             </div>
             <div className="theme-picker" role="radiogroup" aria-label={t('settings.theme')}>
-              {THEMES.map((theme) => (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.theme === theme.id}
-                  className={`theme-option${settings.theme === theme.id ? ' is-selected' : ''}`}
-                  onClick={() => void updateSettings({ theme: theme.id })}
-                >
-                  <span className={`theme-option__preview theme-option__preview--${theme.id}`}>
-                    <span />
-                  </span>
-                  <span className="theme-option__label">
-                    <Icon name={theme.icon} size={16} />
-                    {t(`settings.theme${theme.id === 'system' ? 'System' : theme.id === 'light' ? 'Light' : 'Dark'}`)}
-                  </span>
-                </button>
-              ))}
+              {THEMES.map((theme, index) => {
+                const selected = settings.theme === theme.id
+                return (
+                  <button
+                    key={theme.id}
+                    ref={(node) => {
+                      themeButtons.current[index] = node
+                    }}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    tabIndex={index === selectedThemeIndex ? 0 : -1}
+                    className={`theme-option${selected ? ' is-selected' : ''}`}
+                    onClick={() => void updateSettings({ theme: theme.id })}
+                    onKeyDown={(event) => onThemeKeyDown(event, index)}
+                  >
+                    <span className={`theme-option__preview theme-option__preview--${theme.id}`}>
+                      <span />
+                    </span>
+                    <span className="theme-option__label">
+                      <Icon name={theme.icon} size={16} />
+                      {t(`settings.theme${theme.id === 'system' ? 'System' : theme.id === 'light' ? 'Light' : 'Dark'}`)}
+                      <span className="theme-option__check" aria-hidden="true">
+                        <Icon name="check" size={14} />
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 

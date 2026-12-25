@@ -43,7 +43,7 @@ export function Dialog({
     restoreRef.current = document.activeElement as HTMLElement | null
     const panel = panelRef.current
     const target = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel
-    window.setTimeout(() => target?.focus(), 40)
+    target?.focus()
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape' && dismissible) {
@@ -56,10 +56,15 @@ export function Dialog({
       if (focusable.length === 0) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
+      const active = document.activeElement
+      const outside = !panelRef.current.contains(active)
+      const onPanel = active === panelRef.current
+      if (event.shiftKey) {
+        if (active === first || onPanel || outside) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || onPanel || outside) {
         event.preventDefault()
         first.focus()
       }

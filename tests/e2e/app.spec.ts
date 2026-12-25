@@ -123,8 +123,7 @@ async function setAutoSaveDelay(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   const range = dialog.getByRole('slider', { name: 'Auto-save delay' })
-  // Keyboard focus can be stolen by the dialog's autofocus timer, so set the
-  // value the way a controlled range input expects it.
+  // Set the value the way a controlled range input expects it.
   await range.evaluate((element) => {
     const input = element as HTMLInputElement
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
@@ -1112,6 +1111,87 @@ test('follows the system high-contrast preference by default', async () => {
     await expect(contrastSwitch).not.toBeChecked()
     await expect(bordersSwitch).not.toBeChecked()
     await expect(bordersSwitch).toBeEnabled()
+  } finally {
+    await close(session)
+  }
+})
+
+test('navigates theme options with arrow keys and shows a check mark', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const system = dialog.getByRole('radio', { name: /^System$/ })
+    const light = dialog.getByRole('radio', { name: /^Light$/ })
+    const dark = dialog.getByRole('radio', { name: /^Dark$/ })
+
+    await expect(light).toHaveAttribute('aria-checked', 'true')
+    await expect(light).toHaveAttribute('tabindex', '0')
+    await expect(system).toHaveAttribute('tabindex', '-1')
+    await expect(dark).toHaveAttribute('tabindex', '-1')
+    await expect(light.locator('.theme-option__check')).toHaveCSS('opacity', '1')
+    await expect(dark.locator('.theme-option__check')).toHaveCSS('opacity', '0')
+
+    await light.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(dark).toBeFocused()
+    await expect(dark).toHaveAttribute('aria-checked', 'true')
+    await expect(dark).toHaveAttribute('tabindex', '0')
+    await expect(light).toHaveAttribute('tabindex', '-1')
+    await expect(dark.locator('.theme-option__check')).toHaveCSS('opacity', '1')
+
+    await page.keyboard.press('Home')
+    await expect(system).toBeFocused()
+    await expect(system).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('ArrowLeft')
+    await expect(dark).toBeFocused()
+    await expect(dark).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('End')
+    await expect(dark).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(system).toBeFocused()
+    await expect(system).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await close(session)
+  }
+})
+
+test('keeps keyboard focus inside the settings dialog', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.getByRole('button', { name: 'Close' }).last()).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Close' }).first()).toBeFocused()
+  } finally {
+    await close(session)
+  }
+})
+
+test('keeps settings usable at 200% zoom', async () => {
+  const session = await launch()
+  try {
+    const { app, page } = session
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(2)
+    })
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(1000)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const metrics = await dialog.locator('.md-dialog__body').evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth
+    }))
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
+    await expect(dialog.getByRole('switch', { name: 'Borders' })).toBeVisible()
   } finally {
     await close(session)
   }

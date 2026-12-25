@@ -234,8 +234,40 @@ describe('high contrast mode', () => {
     const css = stripCssComments(appCss)
     expect(css).toMatch(/:root\[data-contrast='on'\] :focus-visible\s*\{\s*outline-width:\s*4px;/)
     expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .app-bar")
+    expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .theme-option")
     expect(css).toMatch(
       /:root\[data-contrast='on'\] \.md-switch input:checked:disabled \+ \.md-switch__track\s*\{[^}]*background:\s*var\(--md-sys-color-outline\);/
+    )
+    expect(css).toMatch(
+      /:root\[data-contrast='on'\] \.md-slider__input:focus-visible ~ \.md-slider__focus-ring\s*\{\s*outline-width:\s*4px;/
+    )
+    expect(css).toMatch(
+      /:root\[data-contrast='on'\]\[data-borders='on'\] \.color-swatch\s*\{\s*border-width:\s*3px;/
+    )
+  })
+})
+
+describe('settings dialog presentation', () => {
+  it('wraps settings rows and theme options for zoom and large text', () => {
+    const css = stripCssComments(appCss)
+    expect(css).toMatch(/\.setting-row\s*\{[^}]*flex-wrap:\s*wrap;/)
+    expect(css).toMatch(
+      /\.setting-row:not\(\.setting-row--stack\) \.setting-row__label\s*\{[^}]*flex:\s*1 1 220px;/
+    )
+    expect(css).toMatch(
+      /\.theme-picker\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/
+    )
+    expect(css).toMatch(
+      /@media \(max-width: 640px\)\s*\{\s*\.theme-picker\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/
+    )
+    expect(css).toMatch(/\.range-row\s*\{[^}]*flex-wrap:\s*wrap;/)
+  })
+
+  it('marks the selected theme with a check mark as well as color', () => {
+    const css = stripCssComments(appCss)
+    expect(css).toMatch(/\.theme-option__check\s*\{[^}]*margin-left:\s*auto;/)
+    expect(css).toMatch(
+      /\.theme-option\.is-selected \.theme-option__check\s*\{[^}]*opacity:\s*1;/
     )
   })
 })
