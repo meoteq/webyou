@@ -946,22 +946,53 @@ button:disabled {
   outline-color: var(--md-sys-color-error);
 }
 
-select.md-field__input {
+/* M3 Expressive exposed select: the outlined field is a combobox trigger and
+   the options open in a floating M3 menu listbox anchored to it. */
+.md-select__trigger {
   appearance: none;
-  padding-right: var(--webyou-space-9);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--md-sys-color-on-surface-variant) 50%),
-    linear-gradient(135deg, var(--md-sys-color-on-surface-variant) 50%, transparent 50%);
-  background-position:
-    calc(100% - 18px) calc(50% - 2px),
-    calc(100% - 13px) calc(50% - 2px);
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--webyou-space-3);
+  padding-right: var(--webyou-space-4);
+  text-align: left;
   cursor: pointer;
 }
 
-select.md-field__input:disabled {
+.md-select__trigger[aria-expanded='true'] {
+  border-color: var(--md-sys-color-primary);
+}
+
+.md-select__trigger:disabled {
   cursor: default;
+}
+
+.md-select__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-select__icon {
+  flex: 0 0 auto;
+  color: var(--md-sys-color-on-surface-variant);
+  transition:
+    transform var(--webyou-motion-spatial-fast-duration) var(--webyou-motion-spatial-fast-easing),
+    color var(--webyou-motion-effects-fast-duration) var(--webyou-motion-effects-fast-easing);
+}
+
+.md-select__trigger[aria-expanded='true'] .md-select__icon {
+  transform: rotate(180deg);
+}
+
+.md-field__input:disabled .md-select__icon {
+  color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content) * 100%),
+    transparent
+  );
 }
 
 .md-field__row {
@@ -1829,26 +1860,26 @@ select.md-field__input:disabled {
 
 .md-menu__item.is-selected {
   border-radius: var(--md-sys-shape-md);
-  color: var(--md-sys-color-on-tertiary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .md-menu__item.is-selected::before {
-  background-color: var(--md-sys-color-tertiary-container);
+  background-color: var(--md-sys-color-secondary-container);
 }
 
 .md-menu__item.is-selected:hover:not(.is-disabled)::before {
   background-color: color-mix(
     in srgb,
-    var(--md-sys-color-on-tertiary-container) calc(var(--md-sys-state-hover) * 100%),
-    var(--md-sys-color-tertiary-container)
+    var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-secondary-container)
   );
 }
 
 .md-menu__item.is-selected:active:not(.is-disabled)::before {
   background-color: color-mix(
     in srgb,
-    var(--md-sys-color-on-tertiary-container) calc(var(--md-sys-state-pressed) * 100%),
-    var(--md-sys-color-tertiary-container)
+    var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-pressed) * 100%),
+    var(--md-sys-color-secondary-container)
   );
 }
 
@@ -1875,7 +1906,7 @@ select.md-field__input:disabled {
 }
 
 .md-menu__item.is-selected svg {
-  color: var(--md-sys-color-on-tertiary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .md-menu__item.is-disabled svg {
@@ -1915,6 +1946,53 @@ select.md-field__input:disabled {
   height: 1px;
   margin: var(--md-sys-space-100) var(--md-sys-space-200);
   background: var(--md-sys-color-outline-variant);
+}
+
+/* M3 exposed dropdown listbox: anchors to the select field, keeps the field
+   width as its minimum, scrolls tall option lists and marks the selected item
+   with the secondary container plus a trailing check. */
+.md-select-menu {
+  min-width: 0;
+  max-width: min(420px, calc(100vw - 16px));
+  max-height: min(340px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  user-select: none;
+}
+
+.md-select-menu__option {
+  cursor: default;
+}
+
+.md-select-menu__option.is-active:not(.is-disabled)::before {
+  background-color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) calc(var(--md-sys-state-hover) * 100%),
+    transparent
+  );
+}
+
+.md-select-menu.is-keyboard .md-select-menu__option.is-active:not(.is-disabled)::before {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+.md-select-menu__option.is-selected.is-active:not(.is-disabled)::before {
+  background-color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-secondary-container) calc(var(--md-sys-state-hover) * 100%),
+    var(--md-sys-color-secondary-container)
+  );
+}
+
+.md-select-menu__check {
+  flex: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
 }
 
 /* Material 3 Expressive snackbar (material-web labs/gb snackbar):
@@ -5236,6 +5314,12 @@ body.is-resizing * {
 :root[data-contrast='on'] .server-status__dot {
   outline: 2px solid var(--md-sys-color-on-surface);
   outline-offset: 2px;
+}
+
+:root[data-contrast='on']
+  .md-select-menu.is-keyboard
+  .md-select-menu__option.is-active::before {
+  outline-width: 4px;
 }
 
 :root[data-contrast='on'][data-borders='on'] .color-swatch {

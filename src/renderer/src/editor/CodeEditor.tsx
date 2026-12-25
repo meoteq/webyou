@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Compartment, EditorState, StateField } from '@codemirror/state'
 import {
   EditorView,
   crosshairCursor,
@@ -128,6 +128,14 @@ const editorThemeSpec = {
     // padding. Clip the active-line band to the same content box so it does
     // not stick out as a lighter notch beside the selection.
     backgroundClip: 'content-box'
+  },
+  // A non-empty selection already paints its own highlight. Keep only that
+  // highlight instead of stacking the active-line band underneath it.
+  '&.has-selection .cm-activeLine': {
+    backgroundColor: 'transparent'
+  },
+  '&.has-selection .cm-activeLineGutter': {
+    color: 'var(--md-sys-color-on-surface-variant)'
   },
   // drawSelection() paints an overlay layer whose focused selector is more
   // specific than a plain `.cm-selectionBackground` rule. Match its structure,
@@ -256,6 +264,19 @@ const editorThemeSpec = {
   },
   '.cm-gutter-lint': { width: '14px' }
 }
+
+const hasSelectionField = StateField.define<boolean>({
+  create: (state) => state.selection.ranges.some((range) => !range.empty),
+  update: (_value, transaction) =>
+    transaction.newSelection.ranges.some((range) => !range.empty)
+})
+
+const selectionStateExtension = [
+  hasSelectionField,
+  EditorView.editorAttributes.compute([hasSelectionField], (state) => ({
+    class: state.field(hasSelectionField) ? 'has-selection' : ''
+  }))
+]
 
 const lightEditorTheme = EditorView.theme(editorThemeSpec, { dark: false })
 const darkEditorTheme = EditorView.theme(editorThemeSpec, { dark: true })
@@ -417,6 +438,7 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
     autocompletion({ activateOnTyping: true, maxRenderedOptions: 40 }),
     rectangularSelection(),
     crosshairCursor(),
+    selectionStateExtension,
     highlightActiveLine(),
     highlightSelectionMatches(),
     search({ top: true }),

@@ -26,6 +26,15 @@ export interface CreateProjectInput {
   language: Language
 }
 
+/**
+ * Snapshot captured by the preload so the first React render can paint the
+ * active theme before any asynchronous IPC request finishes.
+ */
+export interface StartupState {
+  settings: Settings
+  systemAccent: string | null
+}
+
 export interface WriteFileInput {
   path: string
   content: string
@@ -104,6 +113,8 @@ export interface WebYouApi {
   }
   ui: {
     setTitleBarColors(colors: { color: string; symbolColor: string }): void
+    /** Startup snapshot used to apply the saved palette before the first paint. */
+    startup(): StartupState | null
     /** Current system accent color as `#rrggbb`, or null when unavailable. */
     accentColor(): Promise<string | null>
     /** Run a native editing command on the focused element. */

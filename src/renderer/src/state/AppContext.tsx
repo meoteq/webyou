@@ -3,12 +3,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type MutableRefObject,
   type ReactNode
 } from 'react'
+import { DEFAULT_SETTINGS } from '@shared/types'
 import type {
   AppInfo,
   FileNode,
@@ -291,20 +293,19 @@ function remapProblemRecords(
 
 export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const api = getApi()
+  const startup = useMemo(() => {
+    try {
+      return api.ui.startup()
+    } catch {
+      return null
+    }
+  }, [api])
   const [ready, setReady] = useState(false)
   const [fatal, setFatal] = useState(false)
-  const [settings, setSettings] = useState<Settings>({
-    language: 'en',
-    theme: 'system',
-    highContrast: 'system',
-    dynamicColors: true,
-    accentColor: '#215D8C',
-    borders: false,
-    fontSize: 14,
-    wordWrap: true,
-    autoSaveDelay: 500
-  })
-  const [systemAccent, setSystemAccent] = useState<string | null>(null)
+  const [settings, setSettings] = useState<Settings>(() => startup?.settings ?? { ...DEFAULT_SETTINGS })
+  const [systemAccent, setSystemAccent] = useState<string | null>(
+    () => startup?.systemAccent ?? null
+  )
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   const [project, setProject] = useState<ProjectInfo | null>(null)
   const [recent, setRecent] = useState<RecentProject[]>([])
@@ -704,7 +705,9 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     }
   }, [api])
 
-  useEffect(() => {
+  // Layout effects apply the bootstrap palette before the first paint, so even
+  // the boot screen uses the saved theme and dynamic accent.
+  useLayoutEffect(() => {
     applyLanguage(settings.language)
     document.documentElement.lang = settings.language
     document.documentElement.dataset.theme = settings.theme
@@ -713,7 +716,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     document.title = i18n.t('app.name')
   }, [settings.language, settings.theme, highContrast, borders])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyThemeVariables(document.documentElement, colorSchemes, isDarkTheme)
   }, [colorSchemes, isDarkTheme])
 

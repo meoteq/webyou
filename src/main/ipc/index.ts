@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { HTMLHint } from 'htmlhint'
 import { IPC } from '@shared/ipc'
+import type { StartupState } from '@shared/api'
 import type {
   AppInfo,
   CreateProjectResult,
@@ -103,10 +104,15 @@ function hexColor(value: unknown): string {
 export interface IpcContext {
   window: BrowserWindow
   onSettingsChanged?: (settings: Settings) => void
+  getStartupState?: () => StartupState | null
 }
 
 /** Register every renderer-facing channel once. All arguments are validated here. */
-export function registerIpc({ window, onSettingsChanged }: IpcContext): void {
+export function registerIpc({
+  window,
+  onSettingsChanged,
+  getStartupState
+}: IpcContext): void {
   let lastActiveFile: string | null = null
 
   const broadcast = (channel: string, payload: unknown): void => {
@@ -380,13 +386,23 @@ export function registerIpc({ window, onSettingsChanged }: IpcContext): void {
   // not `handle`: an `invoke` handler never receives a plain send.
   ipcMain.handle(IPC.uiAccentColor, (): Promise<string | null> => refreshSystemAccent())
 
+  // The preload asks synchronously for this tiny snapshot so the very first
+  // React paint already uses the saved palette instead of fallback tokens.
+  ipcMain.on(IPC.uiStartup, (event) => {
+    event.returnValue = getStartupState?.() ?? null
+  })
+
   ipcMain.on(IPC.uiTitleBar, (_event, input: unknown): void => {
     try {
       const data = asRecord(input, 'TITLE_BAR')
       const color = hexColor(data.color)
       const symbolColor = hexColor(data.symbolColor)
       if (window.isDestroyed()) return
-      window.setTitleBarOverlay({ color, symbolColor, height: APP_BAR_HEIGHT })
+      window.setTitleBarOverlay({
+        color,
+        symbolColor,
+        height: Math.round(APP_BAR_HEIGHT * window.webContents.getZoomFactor())
+      })
     } catch {
       // A malformed pair must not crash the main process; the next theme change
       // sends a valid one.

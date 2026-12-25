@@ -16,6 +16,8 @@ export interface Settings {
   accentColor: string
   /** Draw thin outlines around panels, bars, and lists. */
   borders: boolean
+  /** Application interface zoom in percent (80–200). */
+  appScale: number
   fontSize: number
   wordWrap: boolean
   autoSaveDelay: number
@@ -184,6 +186,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dynamicColors: true,
   accentColor: '#215D8C',
   borders: false,
+  appScale: 100,
   fontSize: 14,
   wordWrap: true,
   autoSaveDelay: 500

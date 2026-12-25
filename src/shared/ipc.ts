@@ -31,6 +31,7 @@ export const IPC = {
   shellOpenExternal: 'shell:open-external',
   shellShowItem: 'shell:show-item',
   uiTitleBar: 'ui:title-bar',
+  uiStartup: 'ui:startup',
   uiAccentColor: 'ui:accent-color',
   uiEdit: 'ui:edit',
   uiClipboardState: 'ui:clipboard-state',

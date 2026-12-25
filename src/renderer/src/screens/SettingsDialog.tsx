@@ -9,6 +9,12 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { ThemePreference } from '@shared/types'
 import { ACCENT_PRESETS, normalizeAccentColor } from '@shared/theme'
+import {
+  APP_SCALE_STEP,
+  clampAppScale,
+  MAX_APP_SCALE,
+  MIN_APP_SCALE
+} from '@shared/settings'
 import { Button, IconButton } from '../components/Button'
 import { SegmentedGroup, type SegmentedOption } from '../components/Segmented'
 import { Dialog } from '../components/Dialog'
@@ -32,8 +38,10 @@ export function SettingsDialog(): ReactNode {
   const { t } = useTranslation()
   const { settings, highContrast, settingsOpen, setSettingsOpen, updateSettings, appInfo, server } =
     useApp()
+  const [scale, setScale] = useState(settings.appScale)
   const [fontSize, setFontSize] = useState(settings.fontSize)
   const [delay, setDelay] = useState(settings.autoSaveDelay)
+  const scaleTimer = useRef<number | null>(null)
   const fontTimer = useRef<number | null>(null)
   const delayTimer = useRef<number | null>(null)
   const themeButtons = useRef<Array<HTMLButtonElement | null>>([])
@@ -62,6 +70,10 @@ export function SettingsDialog(): ReactNode {
   }
 
   useEffect(() => {
+    setScale(settings.appScale)
+  }, [settings.appScale])
+
+  useEffect(() => {
     setFontSize(settings.fontSize)
   }, [settings.fontSize])
 
@@ -71,10 +83,20 @@ export function SettingsDialog(): ReactNode {
 
   useEffect(() => {
     return () => {
+      if (scaleTimer.current !== null) window.clearTimeout(scaleTimer.current)
       if (fontTimer.current !== null) window.clearTimeout(fontTimer.current)
       if (delayTimer.current !== null) window.clearTimeout(delayTimer.current)
     }
   }, [])
+
+  const commitScale = (value: number): void => {
+    const next = clampAppScale(value)
+    setScale(next)
+    if (scaleTimer.current !== null) window.clearTimeout(scaleTimer.current)
+    scaleTimer.current = window.setTimeout(() => {
+      void updateSettings({ appScale: next })
+    }, 160)
+  }
 
   const commitFontSize = (value: number): void => {
     const next = Math.min(32, Math.max(10, Math.round(value)))
@@ -122,20 +144,6 @@ export function SettingsDialog(): ReactNode {
         <section className="settings-section">
           <h3 className="settings-section__title">{t('settings.appearance')}</h3>
 
-          <div className="setting-row">
-            <div className="setting-row__label">
-              <p className="md-title-small">{t('settings.language')}</p>
-              <p className="md-body-small">{t('settings.languageHint')}</p>
-            </div>
-            <SegmentedGroup
-              className="segmented--text"
-              value={settings.language}
-              label={t('settings.language')}
-              options={LANGUAGES}
-              onChange={(language) => void updateSettings({ language })}
-            />
-          </div>
-
           <div className="setting-row setting-row--stack">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.theme')}</p>
@@ -175,16 +183,55 @@ export function SettingsDialog(): ReactNode {
 
           <div className="setting-row">
             <div className="setting-row__label">
-              <p className="md-title-small">{t('settings.highContrast')}</p>
-              <p className="md-body-small">{t('settings.highContrastHint')}</p>
+              <p className="md-title-small">{t('settings.language')}</p>
+              <p className="md-body-small">{t('settings.languageHint')}</p>
             </div>
-            <Switch
-              checked={highContrast}
-              label={t('settings.highContrast')}
-              onChange={(checked) =>
-                void updateSettings({ highContrast: checked ? 'on' : 'off' })
-              }
+            <SegmentedGroup
+              className="segmented--text"
+              value={settings.language}
+              label={t('settings.language')}
+              options={LANGUAGES}
+              onChange={(language) => void updateSettings({ language })}
             />
+          </div>
+
+          <div className="setting-row setting-row--stack">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.appScale')}</p>
+              <p className="md-body-small">{t('settings.appScaleHint')}</p>
+            </div>
+            <div className="range-row">
+              <IconButton
+                icon="minus"
+                label={t('settings.decreaseScale')}
+                variant="tonal"
+                dense
+                tooltipSide="right"
+                onClick={() => commitScale(scale - APP_SCALE_STEP)}
+                disabled={scale <= MIN_APP_SCALE}
+              />
+              <Slider
+                min={MIN_APP_SCALE}
+                max={MAX_APP_SCALE}
+                step={APP_SCALE_STEP}
+                value={scale}
+                label={t('settings.appScale')}
+                valueText={t('settings.scaleValue', { value: scale })}
+                onChange={commitScale}
+              />
+              <span className="range-row__value">
+                {t('settings.scaleValue', { value: scale })}
+              </span>
+              <IconButton
+                icon="plus"
+                label={t('settings.increaseScale')}
+                variant="tonal"
+                dense
+                tooltipSide="left"
+                onClick={() => commitScale(scale + APP_SCALE_STEP)}
+                disabled={scale >= MAX_APP_SCALE}
+              />
+            </div>
           </div>
 
           <div className="setting-row">
@@ -240,6 +287,20 @@ export function SettingsDialog(): ReactNode {
               </div>
             </div>
           )}
+
+          <div className="setting-row">
+            <div className="setting-row__label">
+              <p className="md-title-small">{t('settings.highContrast')}</p>
+              <p className="md-body-small">{t('settings.highContrastHint')}</p>
+            </div>
+            <Switch
+              checked={highContrast}
+              label={t('settings.highContrast')}
+              onChange={(checked) =>
+                void updateSettings({ highContrast: checked ? 'on' : 'off' })
+              }
+            />
+          </div>
 
           <div className="setting-row">
             <div className="setting-row__label">

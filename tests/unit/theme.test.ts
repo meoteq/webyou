@@ -30,6 +30,18 @@ const fileTreeTsx = readFileSync(
   new URL('../../src/renderer/src/files/FileTree.tsx', import.meta.url),
   'utf8'
 )
+const fieldTsx = readFileSync(
+  new URL('../../src/renderer/src/components/Field.tsx', import.meta.url),
+  'utf8'
+)
+const appContextTsx = readFileSync(
+  new URL('../../src/renderer/src/state/AppContext.tsx', import.meta.url),
+  'utf8'
+)
+const preloadTs = readFileSync(
+  new URL('../../src/preload/index.ts', import.meta.url),
+  'utf8'
+)
 
 function stripCssComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -274,11 +286,68 @@ describe('settings dialog presentation', () => {
   })
 })
 
+describe('boot screen theme bootstrap', () => {
+  it('applies the saved palette before the boot screen paints', () => {
+    const css = stripCssComments(appCss)
+    const boot = /(?:^|\n)\.boot-screen\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(boot).toContain('var(--md-sys-color-surface)')
+    expect(preloadTs).toContain('ipcRenderer.sendSync(IPC.uiStartup)')
+    expect(preloadTs).toContain('startup: () => startupState')
+    expect(appContextTsx).toContain('api.ui.startup()')
+    expect(appContextTsx).toMatch(
+      /useLayoutEffect\(\(\) => \{\s*applyThemeVariables\(document\.documentElement, colorSchemes, isDarkTheme\)/
+    )
+    expect(appContextTsx).not.toMatch(/useEffect\(\(\) => \{\s*applyThemeVariables/)
+  })
+})
+
+describe('select field presentation', () => {
+  it('uses an M3 Expressive listbox instead of a native select element', () => {
+    const css = stripCssComments(appCss)
+    expect(fieldTsx).not.toContain('<select')
+    expect(fieldTsx).toContain('role="combobox"')
+    expect(fieldTsx).toContain('role="listbox"')
+    expect(fieldTsx).toContain('role="option"')
+    expect(fieldTsx).toContain('aria-activedescendant')
+    expect(css).not.toMatch(/\bselect\.md-field__input/)
+    expect(css).toMatch(/\.md-select__trigger\s*\{[^}]*display:\s*flex;/)
+    expect(css).toMatch(
+      /\.md-select__icon\s*\{[^}]*transition:[^}]*var\(--webyou-motion-spatial-fast-duration\)/
+    )
+    expect(css).toMatch(
+      /\.md-select-menu\s*\{[^}]*max-height:\s*min\(340px, calc\(100vh - 16px\)\);[^}]*overflow-y:\s*auto;/
+    )
+    expect(css).toMatch(
+      /\.md-select-menu__option\.is-active:not\(\.is-disabled\)::before\s*\{[^}]*var\(--md-sys-state-hover\)/
+    )
+    expect(css).toMatch(
+      /\.md-select-menu\.is-keyboard \.md-select-menu__option\.is-active:not\(\.is-disabled\)::before\s*\{[^}]*outline:\s*3px solid var\(--md-sys-color-secondary\)/
+    )
+    const selected = /\.md-menu__item\.is-selected::before\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(selected).toContain('var(--md-sys-color-secondary-container)')
+    expect(selected).not.toContain('tertiary')
+    expect(css).toMatch(
+      /\.md-menu__item\.is-selected\s*\{[^}]*color:\s*var\(--md-sys-color-on-secondary-container\)/
+    )
+    expect(css).toMatch(
+      /\.md-select-menu__option\.is-selected\.is-active:not\(\.is-disabled\)::before\s*\{[^}]*var\(--md-sys-color-on-secondary-container\)[^}]*var\(--md-sys-color-secondary-container\)/
+    )
+  })
+})
+
 describe('editor selection presentation', () => {
   it('clips the active line band to the selection content box', () => {
     const activeLine =
       /'\.cm-activeLine': \{([\s\S]*?)\n  \},/.exec(codeEditorTsx)?.[1] ?? ''
     expect(activeLine).toContain("backgroundClip: 'content-box'")
+  })
+
+  it('hides the active line highlight while text is selected', () => {
+    const selectedLine =
+      /'&\.has-selection \.cm-activeLine': \{([\s\S]*?)\n  \},/.exec(codeEditorTsx)?.[1] ?? ''
+    expect(selectedLine).toContain("backgroundColor: 'transparent'")
+    expect(codeEditorTsx).toContain("'&.has-selection .cm-activeLineGutter'")
+    expect(codeEditorTsx).toContain('selectionStateExtension')
   })
 })
 

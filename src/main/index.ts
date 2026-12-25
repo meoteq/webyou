@@ -13,7 +13,7 @@ import path from 'node:path'
 import { IPC } from '@shared/ipc'
 import { isHttpUrl } from '@shared/preview'
 import { resolveAccentColor, windowColors } from '@shared/theme'
-import type { Settings } from '@shared/types'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types'
 import { registerIpc } from './ipc'
 import { getSettings } from './settings'
 import {
@@ -96,6 +96,20 @@ function surfaceColors(): { background: string; foreground: string } {
   return windowColors(nativeTheme.shouldUseDarkColors, accent, highContrast)
 }
 
+function appScale(): number {
+  return currentSettings?.appScale ?? DEFAULT_SETTINGS.appScale
+}
+
+/** The overlay is measured in physical pixels, so it follows webContents zoom. */
+function titleBarOverlayHeight(): number {
+  return Math.round(APP_BAR_HEIGHT * (appScale() / 100))
+}
+
+function applyAppScale(window: BrowserWindow, scale = appScale()): void {
+  if (window.isDestroyed()) return
+  window.webContents.setZoomFactor(scale / 100)
+}
+
 function applyWindowChrome(window: BrowserWindow): void {
   if (window.isDestroyed()) return
   const next = surfaceColors()
@@ -103,7 +117,7 @@ function applyWindowChrome(window: BrowserWindow): void {
   window.setTitleBarOverlay({
     color: next.background,
     symbolColor: next.foreground,
-    height: APP_BAR_HEIGHT
+    height: titleBarOverlayHeight()
   })
 }
 
@@ -245,7 +259,7 @@ function createWindow(): void {
     titleBarOverlay: {
       color: colors.background,
       symbolColor: colors.foreground,
-      height: APP_BAR_HEIGHT
+      height: titleBarOverlayHeight()
     },
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -260,6 +274,8 @@ function createWindow(): void {
   mainWindow = window
   lockNavigation(window)
   hardenWebview(window)
+  applyAppScale(window)
+  window.webContents.on('did-finish-load', () => applyAppScale(window))
 
   window.on('ready-to-show', () => {
     window.show()
@@ -339,8 +355,13 @@ function createWindow(): void {
 
   registerIpc({
     window,
+    getStartupState: () =>
+      currentSettings
+        ? { settings: currentSettings, systemAccent: cachedSystemAccent() }
+        : null,
     onSettingsChanged: (next) => {
       currentSettings = next
+      applyAppScale(window, next.appScale)
       applyWindowChrome(window)
     }
   })

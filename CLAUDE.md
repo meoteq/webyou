@@ -251,7 +251,12 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   `nativeTheme.themeSource` from settings at startup and on every settings
   change, and receives overlay colors from the renderer via
   `ui:title-bar`. Main also recomputes the background and overlay colors from
-  the active accent.
+  the active accent. The title-bar overlay height follows `appScale` so it
+  stays aligned with the zoomed app bar.
+- Application scale (`appScale`, 80–200%, default 100%) is applied with
+  `webContents.setZoomFactor` in main at startup, on every settings change,
+  and after `did-finish-load`; preview webviews inherit the zoom factor while
+  keeping their 375/768 CSS pixel widths.
 - Language, theme, high-contrast preference, dynamic-color toggle, accent
   color, and other preferences are stored in `data/settings.json` via main.
   Panel layout and open tabs live in renderer `localStorage`.
@@ -267,6 +272,9 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   they override `tokens.css` (including its `system` media query); keep
   `THEME_ROLES` in sync with the generator's `ROLES` and update the preview
   swatches when a scheme changes.
+- The preload captures a synchronous `ui:startup` snapshot (saved settings and
+  system accent), and the provider applies theme variables in a layout effect
+  so the boot screen paints with the active palette instead of fallback tokens.
 - With dynamic colors enabled, the seed comes from the system accent resolved
   in `src/main/system-accent.ts`; pure CSS/INI/portal parsers live in
   `src/shared/accent.ts`. On Linux, priority is: DankMaterialShell/matugen
@@ -308,6 +316,11 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   measured indicator pill slides and flexes between them. Segment contents
   (text and icons) never scale on press.
   Keep `role="group"`, `aria-pressed`, and 40 px targets.
+- `SelectField` is a custom M3 Expressive exposed dropdown, not a native
+  `<select>`: the trigger is a `role="combobox"` outlined field and options
+  open in a floating `role="listbox"` menu with `aria-activedescendant`,
+  selected check mark, typeahead, and Escape handled before an enclosing
+  dialog closes.
 - The editor floating toolbar (`CodeEditor`) appears above a non-empty
   selection without stealing focus on pointer press, runs actions through
   `ui.edit`, and hides on collapse, blur, scroll out of view, or Escape. It is

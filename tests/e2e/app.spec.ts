@@ -422,6 +422,100 @@ test('offers text editing actions with shortcut hints and copies the selection',
   }
 })
 
+test('uses a Material listbox select in tag forms', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-m3-select')
+    await page.locator('.tag-button', { hasText: '!html' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Insert a page skeleton' })).toBeVisible()
+    await expect(page.locator('select')).toHaveCount(0)
+
+    const trigger = dialog.getByRole('combobox', { name: 'Page language' })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(trigger).toContainText('English')
+
+    await trigger.click()
+    const listbox = page.getByRole('listbox', { name: 'Page language' })
+    await expect(listbox).toBeVisible()
+    await expect(listbox).toHaveClass(/md-select-menu/)
+    await expect(listbox.getByRole('option')).toHaveCount(2)
+    const english = listbox.getByRole('option', { name: 'English' })
+    const russian = listbox.getByRole('option', { name: 'Русский' })
+    await expect(english).toHaveAttribute('aria-selected', 'true')
+    await expect(russian).toHaveAttribute('aria-selected', 'false')
+    await expect(listbox.locator('.is-selected .md-select-menu__check svg')).toHaveCount(1)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(trigger).toBeFocused()
+
+    const menuBox = await listbox.boundingBox()
+    const viewport = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight
+    }))
+    expect(menuBox).not.toBeNull()
+    expect(menuBox!.x).toBeGreaterThanOrEqual(0)
+    expect(menuBox!.y).toBeGreaterThanOrEqual(0)
+    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(viewport.width)
+    expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(viewport.height)
+
+    await page.keyboard.press('ArrowDown')
+    await expect(russian).toHaveClass(/is-active/)
+    await expect(trigger).toHaveAttribute('aria-activedescendant', /option-1/)
+    // The selected item uses the dynamic secondary container, not a fixed
+    // tertiary accent, so it follows the generated Material color scheme.
+    const tokenColors = await page.evaluate(() => {
+      const probe = document.createElement('span')
+      document.body.appendChild(probe)
+      const resolve = (token: string): string => {
+        probe.style.backgroundColor = `var(--md-sys-color-${token})`
+        return getComputedStyle(probe).backgroundColor
+      }
+      const result = {
+        secondaryContainer: resolve('secondary-container'),
+        tertiaryContainer: resolve('tertiary-container')
+      }
+      probe.remove()
+      return result
+    })
+    expect(tokenColors.secondaryContainer).not.toBe(tokenColors.tertiaryContainer)
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const option = document.querySelector('.md-select-menu__option.is-selected')
+          return option ? getComputedStyle(option, '::before').backgroundColor : ''
+        })
+      )
+      .toBe(tokenColors.secondaryContainer)
+    await page.keyboard.press('Enter')
+    await expect(listbox).toHaveCount(0)
+    await expect(trigger).toContainText('Русский')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(trigger).toBeFocused()
+
+    // Escape closes only the listbox; the surrounding dialog stays open.
+    await trigger.click()
+    await expect(listbox).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(listbox).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await expect(trigger).toBeFocused()
+
+    await trigger.click()
+    await page.getByRole('option', { name: 'English' }).click()
+    await expect(trigger).toContainText('English')
+    await trigger.click()
+    await page.getByRole('option', { name: 'Русский' }).click()
+    await expect(trigger).toContainText('Русский')
+
+    await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
+    await expect(page.locator('.cm-content')).toContainText('<html lang="ru">')
+  } finally {
+    await close(session)
+  }
+})
+
 test('shows a floating toolbar above selected editor text', async () => {
   const session = await launch()
   const { page } = session
@@ -506,7 +600,8 @@ test('keeps the slider tooltip and state layer unscaled while dragging', async (
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    const slider = dialog.locator('.md-slider').first()
+    const slider = dialog.getByRole('slider', { name: 'Font size' }).locator('..')
+    await slider.scrollIntoViewIfNeeded()
     const handle = slider.locator('.md-slider__handle')
     const value = slider.locator('.md-slider__value')
     const box = await handle.boundingBox()
@@ -1295,6 +1390,65 @@ test('keeps settings usable at 200% zoom', async () => {
   }
 })
 
+test('changes and remembers the application scale', async () => {
+  const session = await launch()
+  const { app, page } = session
+  try {
+    const zoomFactor = (): Promise<number> =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor() ?? 0
+      )
+    const settings = (): Promise<{ appScale: number }> =>
+      page.evaluate(() =>
+        (window as unknown as {
+          webyou: { settings: { get: () => Promise<{ appScale: number }> } }
+        }).webyou.settings.get()
+      )
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const scaleSlider = dialog.getByRole('slider', { name: 'Application scale' })
+    await expect(scaleSlider).toHaveValue('100')
+    await expect.poll(zoomFactor).toBeCloseTo(1, 2)
+
+    await dialog.getByRole('button', { name: 'Increase app scale' }).click()
+    await expect(scaleSlider).toHaveValue('105')
+    await expect.poll(zoomFactor).toBeCloseTo(1.05, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 105 })
+
+    await dialog.getByRole('button', { name: 'Decrease app scale' }).click()
+    await expect(scaleSlider).toHaveValue('100')
+    await expect.poll(zoomFactor).toBeCloseTo(1, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 100 })
+
+    const innerBefore = await page.evaluate(() => window.innerWidth)
+    await scaleSlider.evaluate((element) => {
+      const input = element as HTMLInputElement
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '125')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await expect(scaleSlider).toHaveValue('125')
+    await expect.poll(zoomFactor).toBeCloseTo(1.25, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 125 })
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(innerBefore)
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).not.toBeVisible()
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(1)
+    })
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+    await expect.poll(zoomFactor).toBeCloseTo(1.25, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 125 })
+  } finally {
+    await close(session)
+  }
+})
+
 test('applies and remembers a custom accent color', async () => {
   const session = await launch()
   const { page } = session
@@ -1353,6 +1507,82 @@ test('applies and remembers a custom accent color', async () => {
         )
       )
       .toMatchObject({ accentColor: '#0f766e' })
+  } finally {
+    await close(session)
+  }
+})
+
+test('paints the boot screen with the saved dynamic palette', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await page.evaluate(async () => {
+      const api = (window as unknown as {
+        webyou: { settings: { set: (patch: object) => Promise<unknown> } }
+      }).webyou
+      await api.settings.set({
+        theme: 'dark',
+        dynamicColors: false,
+        accentColor: '#0f766e'
+      })
+    })
+
+    await page.addInitScript(() => {
+      const capture = (): void => {
+        const boot = document.querySelector('.boot-screen')
+        const brand = document.querySelector('.boot-screen .brand__mark')
+        if (!boot || !brand) return
+        const root = getComputedStyle(document.documentElement)
+        ;(window as unknown as { __bootSnapshot?: unknown }).__bootSnapshot = {
+          theme: document.documentElement.dataset.theme,
+          primary: root.getPropertyValue('--md-sys-color-primary').trim(),
+          surface: root.getPropertyValue('--md-sys-color-surface').trim(),
+          background: getComputedStyle(boot).backgroundColor,
+          brand: getComputedStyle(brand).backgroundColor
+        }
+      }
+      new MutationObserver(capture).observe(document, { childList: true, subtree: true })
+      document.addEventListener('DOMContentLoaded', capture)
+    })
+
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+
+    const snapshot = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __bootSnapshot?: {
+              theme?: string
+              primary: string
+              surface: string
+              background: string
+              brand: string
+            }
+          }
+        ).__bootSnapshot
+    )
+    const final = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      const brand = document.querySelector('.brand__mark')
+      return {
+        theme: document.documentElement.dataset.theme,
+        primary: root.getPropertyValue('--md-sys-color-primary').trim(),
+        surface: root.getPropertyValue('--md-sys-color-surface').trim(),
+        background: getComputedStyle(document.body).backgroundColor,
+        brand: brand ? getComputedStyle(brand).backgroundColor : ''
+      }
+    })
+
+    expect(snapshot).toBeTruthy()
+    expect(snapshot!.theme).toBe('dark')
+    expect(snapshot!.theme).toBe(final.theme)
+    expect(snapshot!.primary).toBe(final.primary)
+    expect(snapshot!.surface).toBe(final.surface)
+    expect(snapshot!.background).toBe(final.background)
+    expect(snapshot!.brand).toBe(final.brand)
+    expect(snapshot!.primary).not.toBe('#30628c')
+    expect(snapshot!.background).not.toBe('rgb(247, 249, 255)')
   } finally {
     await close(session)
   }
@@ -2168,22 +2398,41 @@ test('keeps the dark theme selection readable in the code editor', async () => {
     expect(alphaMatch).not.toBeNull()
     expect(Number(alphaMatch?.[1])).toBeCloseTo(0.22, 2)
 
-    // The active-line band must align with the selection content box instead
-    // of extending into the line's left padding as a visible notch.
+    // While text is selected, only the selection highlight should be visible:
+    // the active-line band must not stack underneath it.
+    await expect(page.locator('.cm-editor')).toHaveClass(/has-selection/)
+    await expect(page.locator('.cm-activeLine')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    )
+
+    // Collapsing the selection back to a caret restores the active-line band.
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('.cm-editor')).not.toHaveClass(/has-selection/)
+    await expect(page.locator('.cm-activeLine')).not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    )
     await expect(page.locator('.cm-activeLine')).toHaveCSS('background-clip', 'content-box')
-    const alignment = await page.evaluate(() => {
-      const line = document.querySelector('.cm-activeLine')
-      const selection = document.querySelector('.cm-selectionBackground')
-      if (!line || !selection) return null
-      const lineRect = line.getBoundingClientRect()
-      const paddingLeft = Number.parseFloat(getComputedStyle(line).paddingLeft)
-      return {
-        lineContentLeft: lineRect.left + paddingLeft,
-        selectionLeft: selection.getBoundingClientRect().left
-      }
-    })
-    expect(alignment).not.toBeNull()
-    expect(alignment!.selectionLeft).toBeCloseTo(alignment!.lineContentLeft, 0)
+
+    // Selecting the first visible line also suppresses the active-line gutter
+    // accent, leaving only the selection color.
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('Shift+End')
+    await expect(page.locator('.cm-editor')).toHaveClass(/has-selection/)
+    const activeGutter = page.locator('.cm-lineNumbers .cm-activeLineGutter')
+    await expect(activeGutter).toHaveCount(1)
+    const activeGutterColor = await activeGutter.evaluate(
+      (element) => getComputedStyle(element).color
+    )
+    const normalGutterColor = await page
+      .locator('.cm-gutters')
+      .evaluate((element) => getComputedStyle(element).color)
+    expect(activeGutterColor).toBe(normalGutterColor)
+    await expect(page.locator('.cm-activeLine')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)'
+    )
   } finally {
     await close(session)
   }

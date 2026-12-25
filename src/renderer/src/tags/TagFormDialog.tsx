@@ -147,11 +147,12 @@ export function TagFormDialog({ tag, open, onClose }: TagFormDialogProps): React
             <SelectField
               label={t('tags.form.fields.lang')}
               value={values.lang ?? 'en'}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'ru', label: 'Русский' }
+              ]}
               onChange={(value) => set('lang', value)}
-            >
-              <option value="en">English</option>
-              <option value="ru">Русский</option>
-            </SelectField>
+            />
           </>
         ) : null}
 
@@ -252,11 +253,12 @@ export function TagFormDialog({ tag, open, onClose }: TagFormDialogProps): React
             <SelectField
               label={t('tags.form.fields.method')}
               value={values.method ?? 'post'}
+              options={[
+                { value: 'post', label: t('tags.form.methodPost') },
+                { value: 'get', label: t('tags.form.methodGet') }
+              ]}
               onChange={(value) => set('method', value as 'get' | 'post')}
-            >
-              <option value="post">{t('tags.form.methodPost')}</option>
-              <option value="get">{t('tags.form.methodGet')}</option>
-            </SelectField>
+            />
           </>
         ) : null}
 
@@ -265,14 +267,12 @@ export function TagFormDialog({ tag, open, onClose }: TagFormDialogProps): React
             <SelectField
               label={t('tags.form.fields.inputType')}
               value={values.inputType ?? 'text'}
+              options={INPUT_TYPES.map((type) => ({
+                value: type,
+                label: t(`tags.form.inputTypes.${type}`)
+              }))}
               onChange={(value) => set('inputType', value)}
-            >
-              {INPUT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {t(`tags.form.inputTypes.${type}`)}
-                </option>
-              ))}
-            </SelectField>
+            />
             {nameField()}
           </>
         ) : null}

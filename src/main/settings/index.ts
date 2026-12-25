@@ -10,6 +10,7 @@ import {
   type ThemePreference
 } from '@shared/types'
 import { normalizeAccentColor } from '@shared/theme'
+import { sanitizeAppScale } from '@shared/settings'
 
 const SETTINGS_FILE = 'settings.json'
 const RECENT_FILE = 'recent-projects.json'
@@ -96,6 +97,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     typeof raw.dynamicColors === 'boolean' ? raw.dynamicColors : defaults.dynamicColors
   const accentColor = normalizeAccentColor(raw.accentColor) ?? defaults.accentColor
   const borders = typeof raw.borders === 'boolean' ? raw.borders : defaults.borders
+  const appScale = raw.appScale === undefined ? defaults.appScale : sanitizeAppScale(raw.appScale)
   const fontSize =
     typeof raw.fontSize === 'number' && raw.fontSize >= 10 && raw.fontSize <= 32
       ? Math.round(raw.fontSize)
@@ -112,6 +114,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     dynamicColors,
     accentColor,
     borders,
+    appScale,
     fontSize,
     wordWrap,
     autoSaveDelay

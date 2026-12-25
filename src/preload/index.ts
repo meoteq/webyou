@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC } from '@shared/ipc'
-import type { WebYouApi } from '@shared/api'
+import type { StartupState, WebYouApi } from '@shared/api'
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const listener = (_event: IpcRendererEvent, payload: T): void => callback(payload)
@@ -8,6 +8,13 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
   return () => {
     ipcRenderer.removeListener(channel, listener)
   }
+}
+
+let startupState: StartupState | null = null
+try {
+  startupState = ipcRenderer.sendSync(IPC.uiStartup) as StartupState | null
+} catch {
+  // Fall back to asynchronous loading if the main process is unavailable.
 }
 
 const api: WebYouApi = {
@@ -62,6 +69,7 @@ const api: WebYouApi = {
   },
   ui: {
     setTitleBarColors: (colors) => ipcRenderer.send(IPC.uiTitleBar, colors),
+    startup: () => startupState,
     accentColor: () => ipcRenderer.invoke(IPC.uiAccentColor),
     edit: (action) => ipcRenderer.invoke(IPC.uiEdit, action),
     clipboardState: () => ipcRenderer.invoke(IPC.uiClipboardState),
