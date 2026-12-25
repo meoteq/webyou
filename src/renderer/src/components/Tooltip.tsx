@@ -188,7 +188,8 @@ export function Tooltip({ content, side = 'top', children }: TooltipProps): Reac
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      event.stopPropagation()
+      // A tooltip is not a modal layer: let Escape also close an enclosing
+      // dialog or menu instead of requiring a second press.
       setOpen(false)
     }
     window.addEventListener('keydown', onKeyDown, true)

@@ -381,7 +381,9 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - Dense toolbar buttons keep their hit area on `::before`, and all tooltips
   use the portaled `Tooltip` component (`position: fixed`, viewport-clamped and
   flipped when needed). Do not reintroduce CSS `::after` tooltips that can be
-  clipped by overflow-hidden panes or scrolling dialog bodies.
+  clipped by overflow-hidden panes or scrolling dialog bodies. Tooltip Escape
+  dismissal lets the event continue so an enclosing dialog or menu closes on
+  the same press.
 - App chrome is non-selectable (`user-select: none` on the body and dialog
   bodies). Editable fields, the editor, dialog messages/descriptions, field
   errors, diagnostics, save-failure details, and the data-folder path opt back

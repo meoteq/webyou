@@ -1567,6 +1567,10 @@ test('changes and remembers the application scale', async () => {
     await expect.poll(settings).toMatchObject({ appScale: 125 })
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(innerBefore)
 
+    // A hover tooltip must not swallow Escape: the same press closes both the
+    // tooltip and the dialog instead of requiring a second Escape.
+    await dialog.getByRole('button', { name: 'Decrease app scale' }).hover()
+    await expect(page.getByRole('tooltip')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog).not.toBeVisible()
     await app.evaluate(({ BrowserWindow }) => {
