@@ -4,6 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from 'react'
@@ -11,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Icon'
 import { isExitAnimationEnd } from '../lib/motion'
 import { useExitPresence } from '../lib/useExitPresence'
+import { isKeyboardModality } from '../lib/focus-visible'
 
 export interface MenuItemSpec {
   id: string
@@ -59,6 +61,7 @@ export function ContextMenu({
   itemsRef.current = items
   const restoreRef = useRef<HTMLElement | null>(null)
   const { mounted, closing, finish } = useExitPresence(open)
+  const [keyboardMode, setKeyboardMode] = useState(false)
   const contentRef = useRef({ x, y, items, label, className })
   if (open) contentRef.current = { x, y, items, label, className }
   const view = open ? { x, y, items, label, className } : contentRef.current
@@ -70,6 +73,12 @@ export function ContextMenu({
     onClose()
     if (target?.isConnected) target.focus({ preventScroll: true })
   }, [onClose])
+
+  // Pointer-opened menus must not inherit a keyboard focus ring when the
+  // previously focused text field always matches :focus-visible.
+  useLayoutEffect(() => {
+    if (open) setKeyboardMode(isKeyboardModality())
+  }, [open])
 
   // Keep the menu inside the window and grow it from the clicked corner.
   useLayoutEffect(() => {
@@ -128,18 +137,22 @@ export function ContextMenu({
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault()
+        setKeyboardMode(true)
         moveFocus(1)
         break
       case 'ArrowUp':
         event.preventDefault()
+        setKeyboardMode(true)
         moveFocus(-1)
         break
       case 'Home':
         event.preventDefault()
+        setKeyboardMode(true)
         itemRefs.current[0]?.focus({ preventScroll: true })
         break
       case 'End':
         event.preventDefault()
+        setKeyboardMode(true)
         itemRefs.current[itemRefs.current.length - 1]?.focus({ preventScroll: true })
         break
       case 'Tab':
@@ -169,9 +182,9 @@ export function ContextMenu({
         ref={menuRef}
         role="menu"
         aria-label={view.label}
-        className={`md-menu${view.className ? ` ${view.className}` : ''}${
-          closing ? ' is-closing' : ''
-        }`}
+        className={`md-menu${keyboardMode ? ' is-keyboard' : ''}${
+          view.className ? ` ${view.className}` : ''
+        }${closing ? ' is-closing' : ''}`}
         style={
           closing
             ? { left: positionRef.current.left, top: positionRef.current.top }
@@ -202,6 +215,8 @@ export function ContextMenu({
               className={`md-menu__item${item.danger ? ' is-danger' : ''}${
                 item.disabled ? ' is-disabled' : ''
               }`}
+              onMouseEnter={() => setKeyboardMode(false)}
+              onPointerDown={() => setKeyboardMode(false)}
               onClick={() => {
                 if (item.disabled) return
                 closeAndRestore()

@@ -72,6 +72,22 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* App chrome is not content: dragging across controls must not select or
+     copy the interface. Editable and diagnostic text opt back in below. */
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.cm-editor,
+.md-dialog__description,
+.md-dialog__message,
+.md-field__error,
+.problems-panel__body,
+.save-failure-list,
+.about-list__path {
+  user-select: text;
 }
 
 button,
@@ -1632,6 +1648,9 @@ button:disabled {
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
   box-shadow: var(--md-sys-elevation-3);
+  /* The dialog container receives programmatic focus for its focus trap; the
+     focus ring belongs to the controls inside it, not the whole surface. */
+  outline: none;
   animation:
     fade-in var(--webyou-motion-effects-default-duration)
       var(--webyou-motion-effects-default-easing) both,
@@ -1687,7 +1706,9 @@ button:disabled {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  user-select: text;
+  /* Only messages, field errors and paths inside the body opt into text
+     selection; form labels and settings chrome stay non-selectable. */
+  user-select: none;
 }
 
 .md-dialog__actions {
@@ -1853,7 +1874,7 @@ button:disabled {
   outline: none;
 }
 
-.md-menu__item:focus-visible::before {
+.md-menu.is-keyboard .md-menu__item:focus-visible::before {
   outline: 3px solid var(--md-sys-color-secondary);
   outline-offset: 2px;
 }
@@ -4609,7 +4630,7 @@ body.is-resizing * {
 }
 
 .color-swatch:focus-visible,
-.color-swatch--custom:focus-within {
+.color-swatch--custom:has(input:focus-visible) {
   outline: 3px solid var(--md-sys-color-secondary);
   outline-offset: 2px;
 }
@@ -5318,7 +5339,8 @@ body.is-resizing * {
 
 :root[data-contrast='on']
   .md-select-menu.is-keyboard
-  .md-select-menu__option.is-active::before {
+  .md-select-menu__option.is-active::before,
+:root[data-contrast='on'] .md-menu.is-keyboard .md-menu__item:focus-visible::before {
   outline-width: 4px;
 }
 

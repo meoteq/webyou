@@ -340,6 +340,10 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   `tests/unit/theme.test.ts`.
 - Dense toolbar buttons keep their hit area on `::before` and their tooltip
   text on `::after`; do not move the hit area back to `::after`.
+- App chrome is non-selectable (`user-select: none` on the body and dialog
+  bodies). Editable fields, the editor, dialog messages/descriptions, field
+  errors, diagnostics, save-failure details, and the data-folder path opt back
+  into `user-select: text` so content remains copyable.
 
 ## Data locations
 

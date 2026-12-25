@@ -10,6 +10,9 @@ import './i18n'
 import App, { MissingApi } from './App'
 import { AppProvider } from './state/AppContext'
 import { hasApi } from './lib/api'
+import { installPointerFocusGuard } from './lib/focus-visible'
+
+installPointerFocusGuard()
 
 const container = document.getElementById('root')
 

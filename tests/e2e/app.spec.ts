@@ -369,6 +369,35 @@ test('names tag actions accessibly and dismisses tooltips', async () => {
   }
 })
 
+test('does not copy app chrome from the start screen or settings', async () => {
+  const session = await launch()
+  const { app, page } = session
+  try {
+    const copyChrome = async (): Promise<{ selected: string; clipboard: string }> => {
+      await page.keyboard.press('Control+A')
+      const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '')
+      await page.keyboard.press('Control+C')
+      return { selected, clipboard: await app.evaluate(({ clipboard }) => clipboard.readText()) }
+    }
+    const sentinel = 'webyou-clipboard-sentinel'
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), sentinel)
+
+    await page.locator('.hero__title').click()
+    expect(await copyChrome()).toEqual({ selected: '', clipboard: sentinel })
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const dataPath = await dialog.locator('.about-list__path').innerText()
+    await dialog.locator('.md-dialog__body').click({ position: { x: 5, y: 5 } })
+    // Settings chrome stays out of the selection; only the copyable data path
+    // remains selectable in the open dialog.
+    expect(await copyChrome()).toEqual({ selected: dataPath, clipboard: dataPath })
+  } finally {
+    await close(session)
+  }
+})
+
 test('offers text editing actions with shortcut hints and copies the selection', async () => {
   const session = await launch()
   const { page } = session
@@ -417,6 +446,55 @@ test('offers text editing actions with shortcut hints and copies the selection',
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
     await expect(editor).toBeFocused()
+  } finally {
+    await close(session)
+  }
+})
+
+test('keeps menu focus rings keyboard-only after pointer selection', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-menu-pointer-focus')
+    const line = page.locator('.cm-line').nth(1)
+    const selectLine = async (): Promise<void> => {
+      const box = await line.boundingBox()
+      if (!box) throw new Error('editor line is not rendered')
+      const y = box.y + box.height / 2
+      await page.mouse.move(box.x + 20, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 100, y, { steps: 5 })
+      await page.mouse.up()
+    }
+
+    await selectLine()
+    await page.keyboard.press('Escape')
+    await selectLine()
+    const box = await line.boundingBox()
+    if (!box) throw new Error('editor line is not rendered')
+    await page.mouse.click(box.x + 60, box.y + box.height / 2, { button: 'right' })
+
+    const menu = page.getByRole('menu', { name: 'Text actions' })
+    await expect(menu).toBeVisible()
+    const cut = menu.getByRole('menuitem', { name: 'Cut', exact: true })
+    await expect(cut).toBeFocused()
+    await expect(menu).not.toHaveClass(/is-keyboard/)
+    await expect
+      .poll(() => cut.evaluate((element) => getComputedStyle(element, '::before').outlineStyle))
+      .toBe('none')
+
+    await page.keyboard.press('ArrowDown')
+    await expect(menu).toHaveClass(/is-keyboard/)
+    const focused = menu.locator('.md-menu__item:focus')
+    await expect
+      .poll(() => focused.evaluate((element) => getComputedStyle(element, '::before').outlineStyle))
+      .toBe('solid')
+
+    await menu.getByRole('menuitem', { name: 'Paste', exact: true }).hover()
+    await expect(menu).not.toHaveClass(/is-keyboard/)
+    await expect
+      .poll(() => focused.evaluate((element) => getComputedStyle(element, '::before').outlineStyle))
+      .toBe('none')
   } finally {
     await close(session)
   }
@@ -1583,6 +1661,78 @@ test('paints the boot screen with the saved dynamic palette', async () => {
     expect(snapshot!.brand).toBe(final.brand)
     expect(snapshot!.primary).not.toBe('#30628c')
     expect(snapshot!.background).not.toBe('rgb(247, 249, 255)')
+  } finally {
+    await close(session)
+  }
+})
+
+test('clears stale keyboard focus rings on pointer clicks', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    const settingsButton = page.getByRole('button', { name: 'Settings', exact: true })
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          label: document.activeElement?.getAttribute('aria-label'),
+          focusVisible: document.activeElement?.matches(':focus-visible') ?? false
+        }))
+      )
+      .toEqual({ label: 'Settings', focusVisible: true })
+
+    const dialog = page.getByRole('dialog')
+    const dialogFocus = (): Promise<{
+      active: boolean
+      focusVisible: boolean
+      outline: string
+    }> =>
+      page.evaluate(() => {
+        const dialog = document.querySelector<HTMLElement>('.md-dialog')
+        return {
+          active: document.activeElement === dialog,
+          focusVisible: dialog?.matches(':focus-visible') ?? false,
+          outline: dialog ? getComputedStyle(dialog).outlineStyle : ''
+        }
+      })
+
+    await settingsButton.click()
+    await expect(dialog).toBeVisible()
+    await expect
+      .poll(dialogFocus)
+      .toEqual({ active: true, focusVisible: false, outline: 'none' })
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.matches(':focus-visible') ?? false))
+      .toBe(true)
+
+    await settingsButton.click()
+    await expect(dialog).toBeVisible()
+    await expect
+      .poll(dialogFocus)
+      .toEqual({ active: true, focusVisible: false, outline: 'none' })
+
+    const slider = dialog.getByRole('slider', { name: 'Auto-save delay' })
+    await slider.click()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => slider.evaluate((element) => element.matches(':focus-visible'))).toBe(
+      true
+    )
+    await slider.click()
+    await expect.poll(() => slider.evaluate((element) => element.matches(':focus-visible'))).toBe(
+      false
+    )
+    await expect
+      .poll(() =>
+        slider.evaluate((element) => {
+          const ring = element.parentElement?.querySelector('.md-slider__focus-ring')
+          return ring ? Number(getComputedStyle(ring).opacity) : -1
+        })
+      )
+      .toBe(0)
   } finally {
     await close(session)
   }
