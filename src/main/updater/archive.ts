@@ -382,13 +382,30 @@ async function extractZip(archivePath: string, destination: string): Promise<voi
   }
 }
 
+/**
+ * Electron patches `fs` so paths ending in `app.asar` are parsed as ASAR
+ * archives. Update payloads contain a real `resources/app.asar`, which we are
+ * writing to disk, so ASAR handling must be disabled while extracting.
+ */
+async function withAsarDisabled<T>(task: () => Promise<T>): Promise<T> {
+  const previous = process.noAsar
+  process.noAsar = true
+  try {
+    return await task()
+  } finally {
+    process.noAsar = previous
+  }
+}
+
 export async function extractArchive(
   archivePath: string,
   destination: string,
   kind: 'win-zip' | 'linux-tar'
 ): Promise<void> {
-  if (kind === 'win-zip') await extractZip(archivePath, destination)
-  else await extractTarGz(archivePath, destination)
+  await withAsarDisabled(async () => {
+    if (kind === 'win-zip') await extractZip(archivePath, destination)
+    else await extractTarGz(archivePath, destination)
+  })
 }
 
 export { extractTarGz, extractZip }

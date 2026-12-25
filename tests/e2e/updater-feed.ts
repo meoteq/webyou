@@ -143,7 +143,8 @@ function buildAsset(version: string, executableName: string): { name: string; bu
           mode: 0o100755
         },
         { name: 'resources/', mode: 0o40755 },
-        { name: 'resources/update-fixture.txt', content: 'fixture' }
+        { name: 'resources/update-fixture.txt', content: 'fixture' },
+        { name: 'resources/app.asar', content: 'fixture-asar' }
       ])
     }
   }
@@ -158,7 +159,8 @@ function buildAsset(version: string, executableName: string): { name: string; bu
         content: '#!/bin/sh\nexit 0\n',
         mode: 0o755
       },
-      { name: `${root}/resources/update-fixture.txt`, content: 'fixture' }
+      { name: `${root}/resources/update-fixture.txt`, content: 'fixture' },
+      { name: `${root}/resources/app.asar`, content: 'fixture-asar' }
     ])
   }
 }

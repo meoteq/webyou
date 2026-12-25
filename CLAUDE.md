@@ -225,7 +225,8 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   requires the `sha256:<hex>` digest, verifies downloaded bytes, and rejects
   archive traversal, symlinks, encryption, unsupported ZIP methods, and ZIP
   CRC mismatches. Keep downloads and staging under the writable data folder
-  (`updates/`).
+  (`updates/`). Disable Electron ASAR handling (`process.noAsar`) while
+  extracting because release payloads contain a real `resources/app.asar`.
 - Install replaces app files in place, preserves `data/`, backs up and rolls
   back inside the install folder, then relaunches. Protected install folders
   use Windows UAC (elevated PowerShell helper) or Linux `pkexec`; the helper
