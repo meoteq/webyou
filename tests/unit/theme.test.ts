@@ -54,6 +54,10 @@ const segmentedTsx = readFileSync(
   new URL('../../src/renderer/src/components/Segmented.tsx', import.meta.url),
   'utf8'
 )
+const editorPaneTsx = readFileSync(
+  new URL('../../src/renderer/src/editor/EditorPane.tsx', import.meta.url),
+  'utf8'
+)
 
 function stripCssComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -402,6 +406,8 @@ describe('tooltip presentation', () => {
     expect(buttonTsx).not.toContain('data-tooltip')
     expect(codeEditorTsx).toContain('<Tooltip key={action.id} content={label} side="top">')
     expect(segmentedTsx).toContain('<Tooltip key={option.id} content={option.label} side="bottom">')
+    expect(editorPaneTsx).toContain('<Tooltip content={tab.relative} side="bottom">')
+    expect(editorPaneTsx).not.toContain('title={tab.relative}')
   })
 })
 

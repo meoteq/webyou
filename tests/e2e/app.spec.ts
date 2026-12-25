@@ -1071,6 +1071,10 @@ test('navigates open tabs with the keyboard', async () => {
     const page3 = page.getByRole('tab', { name: /page-3\.html/ })
     await expect(page3).toHaveAttribute('tabindex', '0')
     await expect(indexTab).toHaveAttribute('tabindex', '-1')
+    // Tab tooltips use the same portaled Material tooltip as the rest of the
+    // interface instead of a native title bubble.
+    await expect(indexTab).not.toHaveAttribute('title')
+    await expectPortalTooltip(page, indexTab, 'index.html')
 
     await page3.focus()
     await page.keyboard.press('Home')

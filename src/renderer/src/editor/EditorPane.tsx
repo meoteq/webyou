@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/Feedback'
 import { ContextMenu, type MenuItemSpec } from '../components/Menu'
+import { Tooltip } from '../components/Tooltip'
 import { animateIndicator, type IndicatorRect } from '../lib/motion'
 import { CodeEditor } from './CodeEditor'
 import { useApp } from '../state/AppContext'
@@ -249,20 +250,21 @@ export function EditorPane(): ReactNode {
                 data-active={isActive}
                 onContextMenu={(event) => openTabMenu(event, tab.path)}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  tabIndex={isActive ? 0 : -1}
-                  title={tab.relative}
-                  className="file-tab__main"
-                  onClick={() => void openFile(tab.path)}
-                  onKeyDown={(event) => onTabKeyDown(event, index, tab.path)}
-                >
-                  <Icon name={tab.binary ? 'image' : 'fileCode'} size={16} />
-                  <span className="file-tab__name">{tab.name}</span>
-                  {tab.content !== tab.saved ? <span className="file-tab__dot" /> : null}
-                </button>
+                <Tooltip content={tab.relative} side="bottom">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    className="file-tab__main"
+                    onClick={() => void openFile(tab.path)}
+                    onKeyDown={(event) => onTabKeyDown(event, index, tab.path)}
+                  >
+                    <Icon name={tab.binary ? 'image' : 'fileCode'} size={16} />
+                    <span className="file-tab__name">{tab.name}</span>
+                    {tab.content !== tab.saved ? <span className="file-tab__dot" /> : null}
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
                   className="file-tab__close"
