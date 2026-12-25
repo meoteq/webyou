@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { extnameText } from '@shared/path-text'
 import { FilterChip, IconButton } from '../components/Button'
+import { Tooltip } from '../components/Tooltip'
 import { TagFormDialog } from './TagFormDialog'
 import { TAG_CATALOG, TAG_GROUPS, type TagDefinition, type TagGroup } from './catalog'
 import { useApp } from '../state/AppContext'
@@ -49,13 +50,13 @@ export function TagShelf({ onClose }: { onClose?: () => void }): ReactNode {
         </div>
         <IconButton
           icon="chevronDown"
-          label={t('actions.close')}
+          label={t('tags.hide')}
           dense
           onClick={() => (onClose ? onClose() : setPanel('tags', false))}
         />
       </div>
 
-      <div className="tag-shelf__groups" role="group" aria-label={t('tags.title')}>
+      <div className="tag-shelf__groups" role="group" aria-label={t('tags.groupsLabel')}>
         {TAG_GROUPS.map((item) => (
           <FilterChip
             key={item}
@@ -67,20 +68,23 @@ export function TagShelf({ onClose }: { onClose?: () => void }): ReactNode {
         ))}
       </div>
 
-      <div className="tag-shelf__tags">
-        {tags.map((tag) => (
-          <button
-            key={tag.id}
-            type="button"
-            className="tag-button"
-            disabled={!enabled}
-            data-tooltip={t(`tags.hints.${tag.id}`)}
-            data-tooltip-side="top"
-            onClick={() => insert(tag)}
-          >
-            <span className="tag-button__glyph">{tag.glyph}</span>
-          </button>
-        ))}
+      <div className="tag-shelf__tags" role="group" aria-label={t('tags.listLabel')}>
+        {tags.map((tag) => {
+          const hint = t(`tags.hints.${tag.id}`)
+          return (
+            <Tooltip key={tag.id} content={hint} side="top">
+              <button
+                type="button"
+                className="tag-button"
+                disabled={!enabled}
+                aria-label={`${hint} (${tag.glyph})`}
+                onClick={() => insert(tag)}
+              >
+                <span className="tag-button__glyph">{tag.glyph}</span>
+              </button>
+            </Tooltip>
+          )
+        })}
       </div>
 
       {formTag ? (

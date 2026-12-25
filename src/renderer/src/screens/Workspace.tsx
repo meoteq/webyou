@@ -86,8 +86,7 @@ export function Workspace(): ReactNode {
     saveActive,
     closeProject,
     retryServer,
-    revealItem,
-    showToast
+    revealItem
   } = useApp()
   const splitRef = useRef<HTMLDivElement | null>(null)
   const splitAreaRef = useRef<HTMLDivElement | null>(null)
@@ -388,19 +387,7 @@ export function Workspace(): ReactNode {
       ? `127.0.0.1:${server.port}`
       : null
   const serverTitle = serverDetail ? `${serverLabel} · ${serverDetail}` : serverLabel
-  const statusContent = (
-    <>
-      {server.state === 'starting' ? (
-        <Spinner size={14} />
-      ) : (
-        <span className="status-chip__dot" />
-      )}
-      <span>{serverLabel}</span>
-      {server.state === 'running' && server.port ? (
-        <span className="status-chip__port">{server.port}</span>
-      ) : null}
-    </>
-  )
+  const canRetryServer = server.state === 'stopped' || server.state === 'failed'
 
   return (
     <div className="workspace" data-window-class={windowClass}>
@@ -424,26 +411,27 @@ export function Workspace(): ReactNode {
         </div>
 
         <div className="app-bar__status">
-          {server.state === 'running' && server.phpAvailable ? (
-            <span className={`status-chip is-${serverTone}`} title={serverTitle} role="status">
-              {statusContent}
-            </span>
-          ) : (
+          <span className={`server-status is-${serverTone}`} title={serverTitle} role="status">
+            {server.state === 'starting' ? (
+              <Spinner size={14} />
+            ) : (
+              <span className="server-status__dot" aria-hidden="true" />
+            )}
+            <span>{serverLabel}</span>
+            {server.state === 'running' && server.port ? (
+              <span className="server-status__port">{server.port}</span>
+            ) : null}
+          </span>
+          {canRetryServer ? (
             <button
               type="button"
-              className={`status-chip is-${serverTone}`}
-              title={serverTitle}
-              onClick={() => {
-                if (server.state !== 'running') {
-                  void retryServer()
-                } else {
-                  showToast('workspace.phpUnavailable')
-                }
-              }}
+              className="server-status__retry"
+              onClick={() => void retryServer()}
             >
-              {statusContent}
+              <Icon name="refresh" size={16} />
+              <span>{t('workspace.retryServer')}</span>
             </button>
-          )}
+          ) : null}
         </div>
 
         <div className="app-bar__actions">

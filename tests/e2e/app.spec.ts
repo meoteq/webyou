@@ -326,6 +326,49 @@ test('creates a site from a template and updates the live preview', async () => 
   }
 })
 
+test('names tag actions accessibly and dismisses tooltips', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    await createProject(session, 'Blank page', 'e2e-tag-shelf')
+    await expect(page.getByRole('group', { name: 'Tag categories' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Available tags' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Hide tags' })).toBeVisible()
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    const paragraph = page.locator('.tag-button', { hasText: '<p>' })
+    await expect(paragraph).toHaveAttribute('aria-label', 'A paragraph of text. (<p>)')
+    const tooltip = page.getByRole('tooltip')
+
+    await paragraph.hover()
+    await expect(tooltip).toBeVisible()
+    await expect(tooltip).toHaveText('A paragraph of text.')
+    const box = await tooltip.boundingBox()
+    if (!box) throw new Error('tooltip is not rendered')
+    const viewport = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight
+    }))
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+
+    await tooltip.hover()
+    await page.waitForTimeout(200)
+    await expect(tooltip).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(tooltip).toHaveCount(0)
+
+    await page.mouse.move(4, 4)
+    await paragraph.focus()
+    await expect(tooltip).toBeVisible()
+    await paragraph.evaluate((element) => (element as HTMLButtonElement).blur())
+    await expect(tooltip).toHaveCount(0)
+  } finally {
+    await close(session)
+  }
+})
+
 test('offers text editing actions with shortcut hints and copies the selection', async () => {
   const session = await launch()
   const { page } = session
@@ -1266,7 +1309,7 @@ test('runs a PHP template and reports syntax errors', async () => {
     const { page } = session
     await createProject(session, 'PHP contact form', 'e2e-php')
     await expect(page.getByRole('tab', { name: /index\.php/ })).toBeVisible()
-    await expect(page.locator('.status-chip')).toContainText('Preview running')
+    await expect(page.locator('.server-status')).toContainText('Preview running')
     await expect.poll(() => previewText(page)).toContain('Write to me')
     await expect.poll(() => previewText(page)).not.toContain('<?php')
 
@@ -1824,15 +1867,17 @@ test('keeps the server label visible on a narrow window', async () => {
   const { page } = session
   try {
     await createProject(session, 'Blank page', 'e2e-status')
-    await expect(page.locator('.status-chip')).toContainText('Preview running')
+    await expect(page.locator('.server-status')).toContainText('Preview running')
+    await expect(page.getByRole('status').filter({ hasText: 'Preview running' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retry preview' })).toHaveCount(0)
 
     await setWindowSize(session, 1080, 680)
     await page.waitForTimeout(300)
 
-    await expect(page.locator('.status-chip')).toContainText('Preview running')
-    await expect(page.locator('.status-chip')).toBeVisible()
-    await expect(page.locator('.status-chip__port')).toBeHidden()
-    await expect(page.locator('.status-chip')).toHaveAttribute('title', /Preview running · 127\.0\.0\.1:/)
+    await expect(page.locator('.server-status')).toContainText('Preview running')
+    await expect(page.locator('.server-status')).toBeVisible()
+    await expect(page.locator('.server-status__port')).toBeHidden()
+    await expect(page.locator('.server-status')).toHaveAttribute('title', /Preview running · 127\.0\.0\.1:/)
   } finally {
     await close(session)
   }

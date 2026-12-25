@@ -80,6 +80,7 @@
     "serverStatic": "Static preview",
     "serverStopped": "Preview stopped",
     "serverFailed": "Preview unavailable",
+    "retryServer": "Retry preview",
     "phpUnavailable": "PHP is not available. Pages are served without PHP.",
     "filesEmpty": "This folder is empty.",
     "treeTruncated": "Some files are hidden because this folder is very large.",
@@ -110,6 +111,9 @@
   },
   "tags": {
     "title": "Insert HTML",
+    "hide": "Hide tags",
+    "groupsLabel": "Tag categories",
+    "listLabel": "Available tags",
     "hint": "Place the cursor, then pick a tag. Selected text gets wrapped.",
     "disabled": "Tags work in HTML and PHP files.",
     "hints": {

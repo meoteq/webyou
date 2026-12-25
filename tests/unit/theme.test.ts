@@ -235,6 +235,8 @@ describe('high contrast mode', () => {
     expect(css).toMatch(/:root\[data-contrast='on'\] :focus-visible\s*\{\s*outline-width:\s*4px;/)
     expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .app-bar")
     expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .theme-option")
+    expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .tag-button")
+    expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .md-chip")
     expect(css).toMatch(
       /:root\[data-contrast='on'\] \.md-switch input:checked:disabled \+ \.md-switch__track\s*\{[^}]*background:\s*var\(--md-sys-color-outline\);/
     )
@@ -268,6 +270,70 @@ describe('settings dialog presentation', () => {
     expect(css).toMatch(/\.theme-option__check\s*\{[^}]*margin-left:\s*auto;/)
     expect(css).toMatch(
       /\.theme-option\.is-selected \.theme-option__check\s*\{[^}]*opacity:\s*1;/
+    )
+  })
+})
+
+describe('tag shelf presentation', () => {
+  it('styles tag actions as pressable buttons with state layers', () => {
+    const css = stripCssComments(appCss)
+    const button = /(?:^|\n)\.tag-button\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(button, 'min-height')).toEqual(['32px'])
+    expect(declarations(button, 'border-radius')).toEqual(['var(--md-sys-shape-md)'])
+    const hover =
+      /(?:^|\n)\.tag-button:hover:not\(:disabled\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(hover).toContain('var(--md-sys-state-hover)')
+    expect(hover).not.toContain('transparent')
+    const active =
+      /(?:^|\n)\.tag-button:active:not\(:disabled\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(active).toContain('border-radius: var(--md-sys-shape-sm)')
+    expect(active).toContain('var(--md-sys-state-pressed)')
+  })
+
+  it('keeps the disabled hint informational and uses a clamped portal tooltip', () => {
+    const css = stripCssComments(appCss)
+    expect(css).not.toContain('.tag-shelf.is-disabled .tag-shelf__hint')
+    const tooltip = /(?:^|\n)\.md-tooltip\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(tooltip, 'position')).toEqual(['fixed'])
+    expect(declarations(tooltip, 'pointer-events')).toEqual(['auto'])
+    expect(declarations(tooltip, 'z-index')).toEqual(['1500'])
+  })
+})
+
+describe('server status presentation', () => {
+  it('renders status as plain text with a semantic dot, not a chip', () => {
+    const css = stripCssComments(appCss)
+    const status = /(?:^|\n)\.server-status\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(status, 'min-height')).toEqual(['32px'])
+    expect(declarations(status, 'background')).toEqual([])
+    expect(declarations(status, 'border-radius')).toEqual([])
+    const port = /(?:^|\n)\.server-status__port\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(port, 'color')).toEqual(['var(--md-sys-color-on-surface-variant)'])
+    expect(declarations(port, 'opacity')).toEqual([])
+    expect(css).toMatch(
+      /\.server-status\.is-ok \.server-status__dot\s*\{\s*background:\s*var\(--webyou-color-success\);/
+    )
+  })
+
+  it('renders retry as an XS square outlined button with state layers', () => {
+    const css = stripCssComments(appCss)
+    const retry = /(?:^|\n)\.server-status__retry\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(declarations(retry, 'min-height')).toEqual(['32px'])
+    expect(declarations(retry, 'border-radius')).toEqual(['var(--md-sys-shape-md)'])
+    expect(declarations(retry, 'border')).toEqual(['1px solid var(--md-sys-color-outline)'])
+    expect(declarations(retry, 'background')).toEqual(['transparent'])
+    const hover =
+      /(?:^|\n)\.server-status__retry:hover:not\(:disabled\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(hover).toContain('var(--md-sys-state-hover)')
+    const active =
+      /(?:^|\n)\.server-status__retry:active:not\(:disabled\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(active).toContain('border-radius: var(--md-sys-shape-sm)')
+    expect(active).toContain('var(--md-sys-state-pressed)')
+    expect(css).toContain(
+      ":root[data-contrast='on'][data-borders='on'] .server-status__retry"
+    )
+    expect(css).toMatch(
+      /:root\[data-contrast='on'\] \.server-status__dot\s*\{\s*outline:\s*2px solid var\(--md-sys-color-on-surface\);/
     )
   })
 })
