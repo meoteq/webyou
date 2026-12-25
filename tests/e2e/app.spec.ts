@@ -522,7 +522,13 @@ test('keeps the slider tooltip and state layer unscaled while dragging', async (
       .toBeCloseTo(1, 2)
     const before = await value.evaluate((element) => {
       const rect = element.getBoundingClientRect()
-      return { width: rect.width, height: rect.height }
+      const style = getComputedStyle(element)
+      return {
+        width: rect.width,
+        height: rect.height,
+        layoutWidth: parseFloat(style.width),
+        layoutHeight: parseFloat(style.height)
+      }
     })
 
     await page.mouse.down()
@@ -540,21 +546,29 @@ test('keeps the slider tooltip and state layer unscaled while dragging', async (
       const value = element.querySelector('.md-slider__value') as HTMLElement
       const state = getComputedStyle(handle, '::before')
       const rect = value.getBoundingClientRect()
+      const valueStyle = getComputedStyle(value)
       return {
         handleScaleX: new DOMMatrixReadOnly(getComputedStyle(handle).transform).a,
-        valueScaleX: new DOMMatrixReadOnly(getComputedStyle(value).transform).a,
+        valueScaleX: new DOMMatrixReadOnly(valueStyle.transform).a,
         stateWidth: state.width,
         stateHeight: state.height,
         valueWidth: rect.width,
-        valueHeight: rect.height
+        valueHeight: rect.height,
+        layoutWidth: parseFloat(valueStyle.width),
+        layoutHeight: parseFloat(valueStyle.height)
       }
     })
+    expect(before.width).toBeCloseTo(before.layoutWidth, 1)
+    expect(before.height).toBeCloseTo(before.layoutHeight, 1)
     expect(during.handleScaleX).toBeCloseTo(1, 2)
     expect(during.valueScaleX).toBeCloseTo(1, 2)
     expect(during.stateWidth).toBe('40px')
     expect(during.stateHeight).toBe('40px')
-    expect(during.valueWidth).toBeCloseTo(before.width, 1)
-    expect(during.valueHeight).toBeCloseTo(before.height, 1)
+    // The label text can change while dragging (e.g. 16px → 15px), so compare
+    // the painted box with its untransformed layout size instead of the old
+    // label width.
+    expect(during.valueWidth).toBeCloseTo(during.layoutWidth, 1)
+    expect(during.valueHeight).toBeCloseTo(during.layoutHeight, 1)
     await page.mouse.up()
   } finally {
     await close(session)
