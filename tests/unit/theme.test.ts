@@ -1049,7 +1049,22 @@ describe('spacing system', () => {
     }
     expect(appRoot['--webyou-tree-indent']).toBe('12px')
     expect(appRoot['--webyou-editor-scroll-tail']).toBe('80px')
-    expect(appRoot['--webyou-window-controls-inset']).toBe('152px')
+    expect(appRoot['--webyou-window-controls-fallback-width']).toBe('138px')
+    const controlsInset = (appRoot['--webyou-window-controls-inset'] ?? '').replace(/\s+/g, ' ')
+    expect(controlsInset).toContain('100vw - env(titlebar-area-width')
+    expect(controlsInset).toContain('calc(100vw - var(--webyou-window-controls-fallback-width))')
+    expect(controlsInset).toContain('- env(titlebar-area-x, 0px)')
+    expect(controlsInset).toContain('+ var(--webyou-space-5)')
+  })
+
+  it('reserves the native title-bar overlay area in both app bars', () => {
+    const css = stripCssComments(appCss)
+    expect(css).toMatch(
+      /\.app-bar\s*\{[^}]*padding:\s*0 var\(--webyou-window-controls-inset\) 0 var\(--webyou-space-5\);/
+    )
+    expect(css).toMatch(
+      /\.start-screen__bar\s*\{[^}]*padding:\s*0 var\(--webyou-window-controls-inset\) 0 var\(--webyou-space-5\);/
+    )
   })
 
   it('drives file-tree indentation from the spacing constant', () => {

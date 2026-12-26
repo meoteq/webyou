@@ -2485,6 +2485,43 @@ test('applies title-bar colors sent by the renderer', async () => {
   }
 })
 
+test('keeps app-bar actions clear of the native window controls', async () => {
+  const session = await launch()
+  const { page } = session
+  try {
+    await createProject(session, 'Blank page', 'e2e-titlebar-inset')
+    const metrics = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.cssText =
+        'position: fixed; left: env(titlebar-area-x, 0px); width: env(titlebar-area-width, 100vw); height: 1px; pointer-events: none'
+      document.body.append(probe)
+      const probeStyle = getComputedStyle(probe)
+      const controlsWidth =
+        window.innerWidth - Number.parseFloat(probeStyle.left) - Number.parseFloat(probeStyle.width)
+      probe.remove()
+      const bar = document.querySelector('.app-bar')
+      if (!bar) throw new Error('app bar is not rendered')
+      const actions = Array.from(bar.querySelectorAll('.app-bar__actions button'))
+      const actionsRight = Math.max(
+        ...actions.map((button) => button.getBoundingClientRect().right)
+      )
+      return {
+        controlsWidth,
+        actionsRight,
+        innerWidth: window.innerWidth,
+        paddingRight: Number.parseFloat(getComputedStyle(bar).paddingRight)
+      }
+    })
+    expect(metrics.controlsWidth).toBeGreaterThanOrEqual(0)
+    expect(metrics.paddingRight).toBeGreaterThanOrEqual(metrics.controlsWidth + 15)
+    expect(metrics.actionsRight).toBeLessThanOrEqual(
+      metrics.innerWidth - metrics.controlsWidth - 15
+    )
+  } finally {
+    await close(session)
+  }
+})
+
 test('keeps the native frame on the app theme instead of the OS theme', async () => {
   const session = await launch()
   const { app, page } = session

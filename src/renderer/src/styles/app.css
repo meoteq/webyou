@@ -25,8 +25,16 @@
   --webyou-space-9: 40px;
   --webyou-space-10: 48px;
 
-  /* Design decision: platform geometry and app-specific layout constants. */
-  --webyou-window-controls-inset: 152px;
+  /* Design decision: platform geometry and app-specific layout constants.
+     Reserve the native title-bar area reported by Chromium (in CSS pixels, so
+     zoom is handled automatically) plus the standard app-bar gap. Fall back
+     to the 138 px Windows/Linux caption width when the overlay env is absent. */
+  --webyou-window-controls-fallback-width: 138px;
+  --webyou-window-controls-inset: calc(
+    100vw - env(titlebar-area-width, calc(100vw - var(--webyou-window-controls-fallback-width)))
+    - env(titlebar-area-x, 0px)
+    + var(--webyou-space-5)
+  );
   --webyou-tree-indent: 12px;
   --webyou-editor-scroll-tail: 80px;
 

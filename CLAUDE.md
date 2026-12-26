@@ -263,8 +263,10 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 
 - `titleBarStyle: 'hidden'` with an overlay height of `APP_BAR_HEIGHT = 64`.
   The constant exists in `src/main` and in the `.app-bar` CSS; change both
-  together. The app bar reserves 152 px on the right for Windows window
-  controls.
+  together. The app bars reserve the right side using
+  `env(titlebar-area-width)` / `env(titlebar-area-x)` plus the app-bar gap, with
+  a 138 px fallback for the Windows/Linux caption controls. Do not hardcode a
+  fixed inset; zoom and Windows 10 caption geometry can exceed it.
 - The minimum window size is 800×560. `@shared/layout` defines
   `COMPACT_MAX_WIDTH = 1039` and `MEDIUM_MAX_WIDTH = 1179`. At compact widths
   the files tree becomes a modal supporting drawer and the tag shelf opens
