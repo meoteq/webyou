@@ -54,10 +54,27 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
     // Some Linux window managers tile new windows to the work area after they
     // are mapped. Pin the app's default size so layout scenarios start from
     // the same 1460×940 desktop class everywhere.
-    await app.evaluate(({ BrowserWindow }) => {
+    await app.evaluate(async ({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]
       if (!window) return
-      if (window.isMaximized()) window.unmaximize()
+      if (window.isMaximized()) {
+        // Wait for the restore to finish; on Windows an asynchronous restore
+        // can otherwise override the bounds applied on the next line.
+        await new Promise<void>((resolve) => {
+          let settled = false
+          const finish = (): void => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            window.removeListener('unmaximize', finish)
+            resolve()
+          }
+          const timer = setTimeout(finish, 1000)
+          window.once('unmaximize', finish)
+          window.unmaximize()
+          if (!window.isMaximized()) finish()
+        })
+      }
       window.setBounds({ width: 1460, height: 940 })
     })
     await page.waitForFunction(() => window.innerWidth === 1460).catch(() => undefined)
@@ -2386,7 +2403,20 @@ test('remembers the restored window size across launches', async () => {
     )
     let session = await launch({ dataDir, projectsDir, pinWindow: false })
     try {
-      await setWindowSize(session, 1080, 700)
+      // Keep the target inside the display work area. Small CI displays clamp
+      // saved bounds to their work area.
+      const workArea = await session.app.evaluate(({ BrowserWindow, screen }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        const size = window
+          ? screen.getDisplayMatching(window.getBounds()).workAreaSize
+          : screen.getPrimaryDisplay().workAreaSize
+        return { width: size.width, height: size.height }
+      })
+      const target = {
+        width: Math.min(1080, workArea.width),
+        height: Math.min(700, workArea.height)
+      }
+      await setWindowSize(session, target.width, target.height)
       await expect
         .poll(() =>
           session.app.evaluate(({ BrowserWindow }) => {
@@ -2394,12 +2424,12 @@ test('remembers the restored window size across launches', async () => {
             return { width: bounds?.width ?? 0, height: bounds?.height ?? 0 }
           })
         )
-        .toEqual({ width: 1080, height: 700 })
+        .toEqual(target)
 
       await closeWindow(session)
       await expect(
         fs.readFile(path.join(dataDir, 'window-state.json'), 'utf8').then(JSON.parse)
-      ).resolves.toEqual({ width: 1080, height: 700, maximized: false })
+      ).resolves.toEqual({ ...target, maximized: false })
 
       session = await launch({ dataDir, projectsDir, pinWindow: false })
       const restored = await session.app.evaluate(({ BrowserWindow }) => {
@@ -2416,7 +2446,7 @@ test('remembers the restored window size across launches', async () => {
       // Tiling compositors such as Hyprland place new windows in their own
       // layout and ignore the requested initial bounds.
       if (!process.env.HYPRLAND_INSTANCE_SIGNATURE) {
-        expect(restored).toMatchObject({ width: 1080, height: 700, maximized: false })
+        expect(restored).toMatchObject({ ...target, maximized: false })
       }
     } finally {
       await session.app.close().catch(() => undefined)

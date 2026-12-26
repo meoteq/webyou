@@ -60,6 +60,15 @@ jobs:
         run: npm run fetch-php
       - name: Run Playwright
         run: npm run test:e2e
+      - name: Report failing tests
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path test-results) {
+            Get-ChildItem test-results -Directory | ForEach-Object {
+              "::error title=Playwright failure::$($_.Name)"
+            }
+          }
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@v7

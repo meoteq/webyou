@@ -619,8 +619,7 @@ if (!hasLock) {
       }
     })
     const workArea = displayWorkAreaSize()
-    savedWindowState =
-      (await loadWindowState(workArea)) ?? sanitizeWindowState(defaultWindowState(), workArea)
+    savedWindowState = (await loadWindowState(workArea)) ?? defaultWindowState()
     createWindow()
     void updater.startup()
 
