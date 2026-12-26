@@ -40,6 +40,15 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
       'utf8'
     )
   }
+  if (options.pinWindow !== false) {
+    // Layout scenarios start from a normal window, not the first-launch
+    // maximized state that the window-state tests cover separately.
+    await fs.writeFile(
+      path.join(dataDir, 'window-state.json'),
+      JSON.stringify({ width: 1000, height: 700, maximized: false }),
+      'utf8'
+    )
+  }
   const app = await electron.launch({
     // A private user-data dir keeps the single-instance lock and the disk cache
     // away from a copy of WebYou the developer may already have open.
@@ -54,27 +63,12 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
     // Some Linux window managers tile new windows to the work area after they
     // are mapped. Pin the app's default size so layout scenarios start from
     // the same 1460×940 desktop class everywhere.
-    await app.evaluate(async ({ BrowserWindow }) => {
+    await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]
       if (!window) return
-      if (window.isMaximized()) {
-        // Wait for the restore to finish; on Windows an asynchronous restore
-        // can otherwise override the bounds applied on the next line.
-        await new Promise<void>((resolve) => {
-          let settled = false
-          const finish = (): void => {
-            if (settled) return
-            settled = true
-            clearTimeout(timer)
-            window.removeListener('unmaximize', finish)
-            resolve()
-          }
-          const timer = setTimeout(finish, 1000)
-          window.once('unmaximize', finish)
-          window.unmaximize()
-          if (!window.isMaximized()) finish()
-        })
-      }
+      // Windows caps normal windows to the work area by default, so raise the
+      // limit before pinning the wider desktop layout on small CI displays.
+      window.setMaximumSize(4096, 4096)
       window.setBounds({ width: 1460, height: 940 })
     })
     await page.waitForFunction(() => window.innerWidth === 1460).catch(() => undefined)
