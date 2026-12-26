@@ -1353,7 +1353,7 @@ test('toggles optional panel borders', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await dialog.locator('.setting-row', { hasText: 'Borders' }).locator('.md-switch').click()
+    await dialog.locator('.setting-row', { hasText: 'Panel borders' }).locator('.md-switch').click()
     await expect(html).toHaveAttribute('data-borders', 'on')
     await expect.poll(borderWidth).toBe('1px')
     await page.keyboard.press('Escape')
@@ -1385,7 +1385,7 @@ test('enables high contrast and locks borders on', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     let dialog = page.getByRole('dialog')
     let contrastSwitch = dialog.getByRole('switch', { name: 'High contrast' })
-    let bordersSwitch = dialog.getByRole('switch', { name: 'Borders' })
+    let bordersSwitch = dialog.getByRole('switch', { name: 'Panel borders' })
     const contrastRow = dialog.locator('.setting-row', {
       has: page.locator('.md-title-small', { hasText: /^High contrast$/ })
     })
@@ -1436,7 +1436,7 @@ test('enables high contrast and locks borders on', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     dialog = page.getByRole('dialog')
     contrastSwitch = dialog.getByRole('switch', { name: 'High contrast' })
-    bordersSwitch = dialog.getByRole('switch', { name: 'Borders' })
+    bordersSwitch = dialog.getByRole('switch', { name: 'Panel borders' })
     await expect(contrastSwitch).toBeChecked()
     await expect(bordersSwitch).toBeChecked()
     await expect(bordersSwitch).toBeDisabled()
@@ -1468,7 +1468,7 @@ test('follows the system high-contrast preference by default', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog')
     const contrastSwitch = dialog.getByRole('switch', { name: 'High contrast' })
-    const bordersSwitch = dialog.getByRole('switch', { name: 'Borders' })
+    const bordersSwitch = dialog.getByRole('switch', { name: 'Panel borders' })
     await expect(contrastSwitch).toBeChecked()
     await expect(bordersSwitch).toBeChecked()
     await expect(bordersSwitch).toBeDisabled()
@@ -1559,7 +1559,7 @@ test('keeps settings usable at 200% zoom', async () => {
       clientWidth: element.clientWidth
     }))
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
-    await expect(dialog.getByRole('switch', { name: 'Borders' })).toBeVisible()
+    await expect(dialog.getByRole('switch', { name: 'Panel borders' })).toBeVisible()
   } finally {
     await close(session)
   }
@@ -1698,7 +1698,7 @@ test('applies and remembers a custom accent color', async () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('.color-picker')).toHaveCount(0)
 
-    await dialog.locator('.setting-row', { hasText: 'Dynamic color' }).locator('.md-switch').click()
+    await dialog.locator('.setting-row', { hasText: 'System palette' }).locator('.md-switch').click()
     const picker = dialog.locator('.color-picker')
     await expect(picker).toBeVisible()
     const beforePurple = await primary()
@@ -2973,7 +2973,7 @@ test('checks at startup and installs from the top update chip', async () => {
     expect(chipStyle.borderRadius).not.toBe('0px')
     expect(chipStyle.background).not.toBe('rgba(0, 0, 0, 0)')
 
-    // Automatic updates are explicitly off here, so startup only checked the feed.
+    // Automatic downloads are explicitly off here, so startup only checked the feed.
     expect(feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
     expect(feed.requests.filter((url) => url.startsWith('/download/'))).toHaveLength(0)
 
@@ -3044,8 +3044,8 @@ test('makes no update requests when both update switches are off and enforces th
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
     await expect(dialog).toBeVisible()
-    const autoSwitch = dialog.getByRole('switch', { name: 'Automatic updates' })
-    const checkSwitch = dialog.getByRole('switch', { name: 'Check for updates' })
+    const autoSwitch = dialog.getByRole('switch', { name: 'Download updates automatically' })
+    const checkSwitch = dialog.getByRole('switch', { name: 'Check for updates at startup' })
     const checkNow = dialog.getByRole('button', { name: 'Check now' })
 
     await expect(autoSwitch).not.toBeChecked()
@@ -3057,10 +3057,10 @@ test('makes no update requests when both update switches are off and enforces th
     expect(feed.requests).toHaveLength(0)
 
     const autoRow = dialog.locator('.setting-row', {
-      has: page.locator('.md-title-small', { hasText: /^Automatic updates$/ })
+      has: page.locator('.md-title-small', { hasText: /^Download updates automatically$/ })
     })
     const checkRow = dialog.locator('.setting-row', {
-      has: page.locator('.md-title-small', { hasText: /^Check for updates$/ })
+      has: page.locator('.md-title-small', { hasText: /^Check for updates at startup$/ })
     })
 
     // Turning checking on starts the check and leaves automatic updates off.
@@ -3073,12 +3073,12 @@ test('makes no update requests when both update switches are off and enforces th
     await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(2)
     await expect(updateSection).toContainText('No updates found.')
 
-    // Automatic updates force the dependent check switch on and lock it.
+    // Automatic downloads force the dependent check switch on and lock it.
     await autoRow.locator('.md-switch').click()
     await expect(autoSwitch).toBeChecked()
     await expect(checkSwitch).toBeChecked()
     await expect(checkSwitch).toBeDisabled()
-    await expect(updateSection).toContainText('Automatic updates always check for new versions.')
+    await expect(updateSection).toContainText('Always on with automatic downloads.')
     const enabledSettings = await page.evaluate(async () => {
       const api = (window as unknown as {
         webyou: { settings: { get: () => Promise<{ autoUpdate: boolean; checkUpdates: boolean }> } }

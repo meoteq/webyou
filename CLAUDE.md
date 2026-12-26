@@ -283,12 +283,12 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   Keep the `max-width: 1039px` CSS breakpoint in sync with the constant.
 - Panels are separated with tonal `surfaceContainer*` roles, not structural
   1 px borders or dividers. The optional `borders` setting (Appearance →
-  Borders, off by default) sets `data-borders='on'` on the root element to
+  Panel borders, off by default) sets `data-borders='on'` on the root element to
   restore thin outlines around panels, bars, and lists. High contrast mode
   (`highContrast`, default `system`, exposed as `data-contrast='on'`) follows
   the OS `prefers-contrast: more` / `forced-colors: active` preferences unless
   overridden, switches runtime schemes to Material contrast level 1, and
-  forces `data-borders='on'` while disabling the Borders switch. Disabled
+  forces `data-borders='on'` while disabling the Panel borders switch. Disabled
   switches keep their Material disabled tokens (12% track, 38% unselected
   handle) in contrast mode too; do not recolor them with `outline`/`primary`,
   which collapse to the same tone at contrast level 1 for some seeds.

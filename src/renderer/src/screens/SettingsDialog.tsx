@@ -195,7 +195,6 @@ export function SettingsDialog(): ReactNode {
     <Dialog
       open={settingsOpen}
       title={colorPickerOpen ? t('settings.customColor') : t('settings.title')}
-      description={colorPickerOpen ? t('settings.colorPickerHint') : undefined}
       onClose={() => {
         if (colorPickerOpen) setColorPickerOpen(false)
         else setSettingsOpen(false)
@@ -265,7 +264,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.language')}</p>
-              <p className="md-body-small">{t('settings.languageHint')}</p>
             </div>
             <SegmentedGroup
               className="segmented--text"
@@ -279,7 +277,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row setting-row--stack">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.appScale')}</p>
-              <p className="md-body-small">{t('settings.appScaleHint')}</p>
             </div>
             <div className="range-row">
               <IconButton
@@ -318,7 +315,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.dynamicColors')}</p>
-              <p className="md-body-small">{t('settings.dynamicColorsHint')}</p>
             </div>
             <Switch
               checked={settings.dynamicColors}
@@ -331,7 +327,6 @@ export function SettingsDialog(): ReactNode {
             <div className="setting-row">
               <div className="setting-row__label">
                 <p className="md-title-small">{t('settings.accentColor')}</p>
-                <p className="md-body-small">{t('settings.accentColorHint')}</p>
               </div>
               <div
                 className="color-picker"
@@ -371,7 +366,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.highContrast')}</p>
-              <p className="md-body-small">{t('settings.highContrastHint')}</p>
             </div>
             <Switch
               checked={highContrast}
@@ -385,9 +379,9 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.borders')}</p>
-              <p className="md-body-small">
-                {highContrast ? t('settings.bordersHighContrastHint') : t('settings.bordersHint')}
-              </p>
+              {highContrast ? (
+                <p className="md-body-small">{t('settings.bordersHighContrastHint')}</p>
+              ) : null}
             </div>
             <Switch
               checked={highContrast || settings.borders}
@@ -404,7 +398,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row setting-row--stack">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.fontSize')}</p>
-              <p className="md-body-small">{t('settings.fontSizeHint')}</p>
             </div>
             <div className="range-row">
               <IconButton
@@ -441,7 +434,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.wordWrap')}</p>
-              <p className="md-body-small">{t('settings.wordWrapHint')}</p>
             </div>
             <Switch
               checked={settings.wordWrap}
@@ -453,7 +445,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row setting-row--stack">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.autoSave')}</p>
-              <p className="md-body-small">{t('settings.autoSaveHint')}</p>
             </div>
             <div className="range-row">
               <Slider
@@ -476,7 +467,6 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.autoUpdate')}</p>
-              <p className="md-body-small">{t('settings.autoUpdateHint')}</p>
             </div>
             <Switch
               checked={settings.autoUpdate}
@@ -492,11 +482,9 @@ export function SettingsDialog(): ReactNode {
           <div className="setting-row">
             <div className="setting-row__label">
               <p className="md-title-small">{t('settings.checkUpdates')}</p>
-              <p className="md-body-small">
-                {settings.autoUpdate
-                  ? t('settings.checkUpdatesLockedHint')
-                  : t('settings.checkUpdatesHint')}
-              </p>
+              {settings.autoUpdate ? (
+                <p className="md-body-small">{t('settings.checkUpdatesLockedHint')}</p>
+              ) : null}
             </div>
             <Switch
               checked={settings.autoUpdate || settings.checkUpdates}
