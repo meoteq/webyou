@@ -23,6 +23,7 @@ interface Session {
 interface LaunchOptions {
   env?: Record<string, string>
   settings?: Record<string, unknown>
+  args?: string[]
 }
 
 async function launch(options: LaunchOptions = {}): Promise<Session> {
@@ -38,7 +39,7 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
   const app = await electron.launch({
     // A private user-data dir keeps the single-instance lock and the disk cache
     // away from a copy of WebYou the developer may already have open.
-    args: [`--user-data-dir=${dataDir}`, '.'],
+    args: [`--user-data-dir=${dataDir}`, ...(options.args ?? []), '.'],
     cwd: appDir,
     env: { ...process.env, WEBYOU_DATA_DIR: dataDir, ...options.env }
   })
@@ -1545,8 +1546,62 @@ test('keeps settings usable at 200% zoom', async () => {
   }
 })
 
+test('matches the application scale to the system display scale', async () => {
+  const session = await launch({ args: ['--force-device-scale-factor=1.25'] })
+  const { app, page } = session
+  try {
+    const nativeMetrics = (): Promise<{ scaleFactor: number; zoomFactor: number }> =>
+      app.evaluate(({ BrowserWindow, screen }) => ({
+        scaleFactor: screen.getPrimaryDisplay().scaleFactor,
+        zoomFactor: BrowserWindow.getAllWindows()[0]?.webContents.getZoomFactor() ?? 0
+      }))
+    const zoomFactor = async (): Promise<number> => (await nativeMetrics()).zoomFactor
+    const settings = (): Promise<{ appScale: number }> =>
+      page.evaluate(() =>
+        (window as unknown as {
+          webyou: { settings: { get: () => Promise<{ appScale: number }> } }
+        }).webyou.settings.get()
+      )
+
+    const initial = await nativeMetrics()
+    expect(initial.scaleFactor).toBeCloseTo(1.25, 2)
+    expect(initial.zoomFactor).toBeCloseTo(1, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 125 })
+    await expect
+      .poll(() => page.evaluate(() => window.devicePixelRatio))
+      .toBeCloseTo(1.25, 2)
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const scaleSlider = dialog.getByRole('slider', { name: 'Application scale' })
+    await expect(scaleSlider).toHaveValue('125')
+
+    await scaleSlider.evaluate((element) => {
+      const input = element as HTMLInputElement
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '100')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await expect(scaleSlider).toHaveValue('100')
+    await expect.poll(zoomFactor).toBeCloseTo(0.8, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 100 })
+    await expect
+      .poll(() => page.evaluate(() => window.devicePixelRatio))
+      .toBeCloseTo(1, 2)
+
+    await page.reload()
+    await page.waitForSelector('.start-screen')
+    await expect.poll(zoomFactor).toBeCloseTo(0.8, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 100 })
+  } finally {
+    await close(session)
+  }
+})
+
 test('changes and remembers the application scale', async () => {
-  const session = await launch()
+  const session = await launch({ args: ['--force-device-scale-factor=1'] })
   const { app, page } = session
   try {
     const zoomFactor = (): Promise<number> =>

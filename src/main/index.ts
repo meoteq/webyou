@@ -5,6 +5,7 @@ import {
   dialog,
   ipcMain,
   nativeTheme,
+  screen,
   session,
   shell,
   systemPreferences
@@ -13,7 +14,11 @@ import path from 'node:path'
 import { IPC } from '@shared/ipc'
 import { isHttpUrl } from '@shared/preview'
 import { resolveAccentColor, windowColors } from '@shared/theme'
-import { DEFAULT_SETTINGS, type Settings } from '@shared/types'
+import {
+  defaultAppScaleForSystem,
+  zoomFactorForAppScale
+} from '@shared/settings'
+import type { Settings } from '@shared/types'
 import { registerIpc } from './ipc'
 import { getSettings, resolveDataDir } from './settings'
 import {
@@ -129,18 +134,35 @@ function surfaceColors(): { background: string; foreground: string } {
   return windowColors(nativeTheme.shouldUseDarkColors, accent, highContrast)
 }
 
-function appScale(): number {
-  return currentSettings?.appScale ?? DEFAULT_SETTINGS.appScale
+function systemScaleFactor(window?: BrowserWindow | null): number {
+  try {
+    const display =
+      window && !window.isDestroyed()
+        ? screen.getDisplayMatching(window.getBounds())
+        : screen.getPrimaryDisplay()
+    const factor = display.scaleFactor
+    return Number.isFinite(factor) && factor > 0 ? factor : 1
+  } catch {
+    return 1
+  }
 }
 
-/** The overlay is measured in physical pixels, so it follows webContents zoom. */
-function titleBarOverlayHeight(): number {
-  return Math.round(APP_BAR_HEIGHT * (appScale() / 100))
+function appScale(): number {
+  return currentSettings?.appScale ?? defaultAppScaleForSystem(systemScaleFactor())
+}
+
+function appZoomFactor(window: BrowserWindow | null, scale = appScale()): number {
+  return zoomFactorForAppScale(scale, systemScaleFactor(window))
+}
+
+/** The overlay follows the effective zoom factor, not the raw OS scale. */
+function titleBarOverlayHeight(window?: BrowserWindow | null, scale = appScale()): number {
+  return Math.round(APP_BAR_HEIGHT * appZoomFactor(window ?? null, scale))
 }
 
 function applyAppScale(window: BrowserWindow, scale = appScale()): void {
   if (window.isDestroyed()) return
-  window.webContents.setZoomFactor(scale / 100)
+  window.webContents.setZoomFactor(appZoomFactor(window, scale))
 }
 
 function applyWindowChrome(window: BrowserWindow): void {
@@ -150,7 +172,7 @@ function applyWindowChrome(window: BrowserWindow): void {
   window.setTitleBarOverlay({
     color: next.background,
     symbolColor: next.foreground,
-    height: titleBarOverlayHeight()
+    height: titleBarOverlayHeight(window)
   })
 }
 
@@ -308,7 +330,27 @@ function createWindow(): void {
   lockNavigation(window)
   hardenWebview(window)
   applyAppScale(window)
+  applyWindowChrome(window)
   window.webContents.on('did-finish-load', () => applyAppScale(window))
+
+  let lastScaleFactor = systemScaleFactor(window)
+  const syncDisplayScale = (): void => {
+    if (window.isDestroyed()) return
+    const next = systemScaleFactor(window)
+    if (Math.abs(next - lastScaleFactor) < 0.0001) return
+    lastScaleFactor = next
+    applyAppScale(window)
+    applyWindowChrome(window)
+  }
+  const onDisplayMetricsChanged = (
+    _event: Electron.Event,
+    _display: Electron.Display,
+    metrics: string[]
+  ): void => {
+    if (metrics.includes('scaleFactor')) syncDisplayScale()
+  }
+  screen.on('display-metrics-changed', onDisplayMetricsChanged)
+  window.on('move', syncDisplayScale)
 
   window.on('ready-to-show', () => {
     window.show()
@@ -360,6 +402,7 @@ function createWindow(): void {
 
   window.on('closed', () => {
     systemPreferences.removeListener('accent-color-changed', onAccentChanged)
+    screen.removeListener('display-metrics-changed', onDisplayMetricsChanged)
     stopWatchingAccent()
     if (mainWindow === window) mainWindow = null
   })

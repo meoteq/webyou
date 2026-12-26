@@ -16,7 +16,7 @@ export interface Settings {
   accentColor: string
   /** Draw thin outlines around panels, bars, and lists. */
   borders: boolean
-  /** Application interface zoom in percent (80–200). */
+  /** Absolute interface scale in percent (80–400), matching the system display scale by default. */
   appScale: number
   fontSize: number
   wordWrap: boolean

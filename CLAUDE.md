@@ -296,12 +296,16 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   `nativeTheme.themeSource` from settings at startup and on every settings
   change, and receives overlay colors from the renderer via
   `ui:title-bar`. Main also recomputes the background and overlay colors from
-  the active accent. The title-bar overlay height follows `appScale` so it
-  stays aligned with the zoomed app bar.
-- Application scale (`appScale`, 80–200%, default 100%) is applied with
-  `webContents.setZoomFactor` in main at startup, on every settings change,
-  and after `did-finish-load`; preview webviews inherit the zoom factor while
-  keeping their 375/768 CSS pixel widths.
+  the active accent. The title-bar overlay height follows the effective zoom
+  factor so it stays aligned with the zoomed app bar.
+- Application scale (`appScale`, 80–400%) is absolute and matches the system
+  display scale by default (125 on a 125% display). Main converts it with
+  `zoomFactorForAppScale` (`appScale / (100 × display.scaleFactor)`) and applies
+  `webContents.setZoomFactor` at startup, on every settings change, after
+  `did-finish-load`, and when display scaling changes. Legacy settings stored as
+  100-based relative zoom migrate to absolute values via the `appScaleVersion`
+  marker. Preview webviews inherit the zoom factor while keeping their 375/768
+  CSS pixel widths.
 - Language, theme, high-contrast preference, dynamic-color toggle, accent
   color, and other preferences are stored in `data/settings.json` via main.
   Panel layout and open tabs live in renderer `localStorage`.

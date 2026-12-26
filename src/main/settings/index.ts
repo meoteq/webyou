@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, screen } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
@@ -10,19 +10,42 @@ import {
   type ThemePreference
 } from '@shared/types'
 import { normalizeAccentColor } from '@shared/theme'
-import { sanitizeAppScale } from '@shared/settings'
+import {
+  defaultAppScaleForSystem,
+  migrateLegacyAppScale,
+  sanitizeAppScale
+} from '@shared/settings'
 
 const SETTINGS_FILE = 'settings.json'
 const RECENT_FILE = 'recent-projects.json'
 const MAX_RECENT = 10
+/** Version 2 stores an absolute app scale that matches the system scale. */
+const APP_SCALE_VERSION = 2
+
+interface StoredSettings extends Partial<Settings> {
+  appScaleVersion?: unknown
+}
+
+function systemScaleFactor(): number {
+  try {
+    const factor = screen.getPrimaryDisplay().scaleFactor
+    return Number.isFinite(factor) && factor > 0 ? factor : 1
+  } catch {
+    return 1
+  }
+}
 
 function safeLanguage(): Language {
   const locale = app.getLocale().toLowerCase()
   return locale.startsWith('ru') ? 'ru' : 'en'
 }
 
-function defaultSettings(): Settings {
-  return { ...DEFAULT_SETTINGS, language: safeLanguage() }
+function defaultSettings(scaleFactor = systemScaleFactor()): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    language: safeLanguage(),
+    appScale: defaultAppScaleForSystem(scaleFactor)
+  }
 }
 
 async function canWrite(directory: string): Promise<boolean> {
@@ -103,8 +126,11 @@ function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
   return result
 }
 
-function sanitizeSettings(raw: Partial<Settings>): Settings {
-  const defaults = defaultSettings()
+function sanitizeSettings(
+  raw: StoredSettings,
+  scaleFactor = systemScaleFactor()
+): Settings {
+  const defaults = defaultSettings(scaleFactor)
   const language = raw.language === 'ru' || raw.language === 'en' ? raw.language : defaults.language
   const theme: ThemePreference =
     raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system' ? raw.theme : defaults.theme
@@ -116,7 +142,12 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     typeof raw.dynamicColors === 'boolean' ? raw.dynamicColors : defaults.dynamicColors
   const accentColor = normalizeAccentColor(raw.accentColor) ?? defaults.accentColor
   const borders = typeof raw.borders === 'boolean' ? raw.borders : defaults.borders
-  const appScale = raw.appScale === undefined ? defaults.appScale : sanitizeAppScale(raw.appScale)
+  const appScale =
+    raw.appScale === undefined
+      ? defaults.appScale
+      : raw.appScaleVersion === APP_SCALE_VERSION
+        ? sanitizeAppScale(raw.appScale)
+        : migrateLegacyAppScale(raw.appScale, scaleFactor)
   const fontSize =
     typeof raw.fontSize === 'number' && raw.fontSize >= 10 && raw.fontSize <= 32
       ? Math.round(raw.fontSize)
@@ -151,16 +182,23 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
 
 export async function getSettings(): Promise<Settings> {
   const dir = await resolveDataDir()
-  const raw = await readJson<Partial<Settings>>(path.join(dir, SETTINGS_FILE), {})
+  const raw = await readJson<StoredSettings>(path.join(dir, SETTINGS_FILE), {})
   return sanitizeSettings(raw)
 }
 
 export function setSettings(patch: Partial<Settings>): Promise<Settings> {
   return enqueueMutation(async () => {
     const current = await getSettings()
-    const next = sanitizeSettings({ ...current, ...patch })
+    const next = sanitizeSettings({
+      ...current,
+      ...patch,
+      appScaleVersion: APP_SCALE_VERSION
+    })
     const dir = await resolveDataDir()
-    await writeJson(path.join(dir, SETTINGS_FILE), next)
+    await writeJson(path.join(dir, SETTINGS_FILE), {
+      ...next,
+      appScaleVersion: APP_SCALE_VERSION
+    })
     return next
   })
 }

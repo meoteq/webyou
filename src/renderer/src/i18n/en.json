@@ -281,7 +281,7 @@
     "language": "Interface language",
     "languageHint": "Menus, hints, and messages change immediately.",
     "appScale": "Application scale",
-    "appScaleHint": "Makes the whole app interface larger or smaller.",
+    "appScaleHint": "Matches the system display scale by default; 100% is the unscaled size.",
     "scaleValue": "{{value}}%",
     "decreaseScale": "Decrease app scale",
     "increaseScale": "Increase app scale",
