@@ -1379,6 +1379,21 @@ test('enables high contrast and locks borders on', async () => {
     await expect(contrastSwitch).toBeChecked()
     await expect(bordersSwitch).toBeChecked()
     await expect(bordersSwitch).toBeDisabled()
+    const contrastTrack = contrastSwitch.locator('..').locator('.md-switch__track')
+    const bordersTrack = bordersSwitch.locator('..').locator('.md-switch__track')
+    await expect
+      .poll(() => contrastTrack.evaluate((element) => getComputedStyle(element).borderStyle))
+      .toBe('solid')
+    await expect
+      .poll(() => bordersTrack.evaluate((element) => getComputedStyle(element).borderStyle))
+      .toBe('dashed')
+    await expect
+      .poll(() => bordersTrack.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .toBe('rgba(0, 0, 0, 0)')
+    const enabledTrackBg = await contrastTrack.evaluate(
+      (element) => getComputedStyle(element).backgroundColor
+    )
+    expect(enabledTrackBg).not.toBe('rgba(0, 0, 0, 0)')
     await expect
       .poll(() => bar.evaluate((element) => getComputedStyle(element).borderBottomWidth))
       .toBe('2px')
@@ -1569,6 +1584,7 @@ test('changes and remembers the application scale', async () => {
 
     // A hover tooltip must not swallow Escape: the same press closes both the
     // tooltip and the dialog instead of requiring a second Escape.
+    await page.mouse.move(4, 4)
     await dialog.getByRole('button', { name: 'Decrease app scale' }).hover()
     await expect(page.getByRole('tooltip')).toBeVisible()
     await page.keyboard.press('Escape')
