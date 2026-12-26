@@ -409,6 +409,8 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - Packaged: `data/` next to the executable when writable, otherwise
   `%APPDATA%\webyou` on Windows or `~/.config/webyou` on Linux.
 - `WEBYOU_DATA_DIR` overrides everything and is used by E2E and smoke tests.
+- `WEBYOU_E2E_WINDOW_STATE_UNCLAMPED=1` is an unpackaged dev/E2E seam only;
+  packaged builds always clamp restored window bounds to the work area.
 - Contents: `settings.json`, `window-state.json`, `recent-projects.json`,
   `php/php.ini`; `updates/` holds downloaded/staged updates and `install.log`.
 

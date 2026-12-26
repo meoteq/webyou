@@ -42,10 +42,12 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
   }
   if (options.pinWindow !== false) {
     // Layout scenarios start from a normal window, not the first-launch
-    // maximized state that the window-state tests cover separately.
+    // maximized state that the window-state tests cover separately. The size
+    // is part of the initial construction because Windows clamps later
+    // setBounds calls to the work area on small CI displays.
     await fs.writeFile(
       path.join(dataDir, 'window-state.json'),
-      JSON.stringify({ width: 1000, height: 700, maximized: false }),
+      JSON.stringify({ width: 1460, height: 940, maximized: false }),
       'utf8'
     )
   }
@@ -54,24 +56,29 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
     // away from a copy of WebYou the developer may already have open.
     args: [`--user-data-dir=${dataDir}`, ...(options.args ?? []), '.'],
     cwd: appDir,
-    env: { ...process.env, WEBYOU_DATA_DIR: dataDir, ...options.env }
+    env: {
+      ...process.env,
+      WEBYOU_DATA_DIR: dataDir,
+      ...(options.pinWindow !== false ? { WEBYOU_E2E_WINDOW_STATE_UNCLAMPED: '1' } : {}),
+      ...options.env
+    }
   })
   const page = await app.firstWindow()
   page.on('pageerror', (error) => console.error('[renderer]', error))
   await page.waitForSelector('.start-screen')
   if (options.pinWindow !== false) {
     // Some Linux window managers tile new windows to the work area after they
-    // are mapped. Pin the app's default size so layout scenarios start from
-    // the same 1460×940 desktop class everywhere.
-    await app.evaluate(({ BrowserWindow }) => {
+    // are mapped. Pin the app's default size after it is shown so layout
+    // scenarios start from the same 1460×940 desktop class everywhere.
+    await app.evaluate(async ({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]
       if (!window) return
-      // Windows caps normal windows to the work area by default, so raise the
-      // limit before pinning the wider desktop layout on small CI displays.
-      window.setMaximumSize(4096, 4096)
+      if (!window.isVisible()) {
+        await new Promise<void>((resolve) => window.once('show', () => resolve()))
+      }
       window.setBounds({ width: 1460, height: 940 })
     })
-    await page.waitForFunction(() => window.innerWidth === 1460).catch(() => undefined)
+    await page.waitForFunction(() => window.innerWidth >= 1040, undefined, { timeout: 10_000 })
   }
   await page.evaluate(() => localStorage.clear())
   await page.evaluate(async () => {

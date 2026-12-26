@@ -619,7 +619,12 @@ if (!hasLock) {
       }
     })
     const workArea = displayWorkAreaSize()
-    savedWindowState = (await loadWindowState(workArea)) ?? defaultWindowState()
+    // E2E launches layout scenarios at a fixed desktop size even on small CI
+    // displays. Packaged builds always clamp restored bounds to the work area.
+    const clampToWorkArea =
+      app.isPackaged || process.env.WEBYOU_E2E_WINDOW_STATE_UNCLAMPED !== '1'
+    savedWindowState =
+      (await loadWindowState(clampToWorkArea ? workArea : undefined)) ?? defaultWindowState()
     createWindow()
     void updater.startup()
 
