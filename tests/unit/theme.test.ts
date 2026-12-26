@@ -266,10 +266,13 @@ describe('high contrast mode', () => {
     expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .tag-button")
     expect(css).toContain(":root[data-contrast='on'][data-borders='on'] .md-chip")
     expect(css).toMatch(
-      /:root\[data-contrast='on'\] \.md-switch input:disabled \+ \.md-switch__track,\s*:root\[data-contrast='on'\] \.md-switch input:checked:disabled \+ \.md-switch__track\s*\{[^}]*border-style:\s*dashed;[^}]*background:\s*transparent;/
+      /\.md-switch input:disabled \+ \.md-switch__track\s*\{[^}]*border-color:\s*color-mix\(\s*in srgb,\s*var\(--md-sys-color-on-surface\) 12%,/
     )
     expect(css).toMatch(
-      /:root\[data-contrast='on'\] \.md-switch input:disabled \+ \.md-switch__track \.md-switch__thumb\s*\{[^}]*background:\s*var\(--md-sys-color-outline\);/
+      /\.md-switch input:checked:disabled \+ \.md-switch__track\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--md-sys-color-on-surface\) 12%,/
+    )
+    expect(css).not.toMatch(
+      /:root\[data-contrast='on'\] \.md-switch input:(?:checked:)?disabled \+ \.md-switch__track/
     )
     expect(css).toMatch(
       /:root\[data-contrast='on'\] \.md-slider__input:focus-visible ~ \.md-slider__focus-ring\s*\{\s*outline-width:\s*4px;/

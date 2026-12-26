@@ -5473,20 +5473,6 @@ body.is-resizing * {
   outline-width: 4px;
 }
 
-/* High-contrast primary and outline collapse to nearly the same tone for
-   some seeds. Disabled switches use an unfilled, dashed track plus an outline
-   handle so they stay distinct from enabled switches without relying on hue. */
-:root[data-contrast='on'] .md-switch input:disabled + .md-switch__track,
-:root[data-contrast='on'] .md-switch input:checked:disabled + .md-switch__track {
-  border-color: var(--md-sys-color-outline);
-  border-style: dashed;
-  background: transparent;
-}
-
-:root[data-contrast='on'] .md-switch input:disabled + .md-switch__track .md-switch__thumb {
-  background: var(--md-sys-color-outline);
-}
-
 :root[data-contrast='on'][data-borders='on'] .start-screen__bar,
 :root[data-contrast='on'][data-borders='on'] .hero-window,
 :root[data-contrast='on'][data-borders='on'] .hero-window__bar,

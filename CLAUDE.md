@@ -282,8 +282,9 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   the OS `prefers-contrast: more` / `forced-colors: active` preferences unless
   overridden, switches runtime schemes to Material contrast level 1, and
   forces `data-borders='on'` while disabling the Borders switch. Disabled
-  switches in contrast mode use an unfilled dashed track and full-contrast
-  handle so they stay distinct from enabled switches for every accent seed.
+  switches keep their Material disabled tokens (12% track, 38% unselected
+  handle) in contrast mode too; do not recolor them with `outline`/`primary`,
+  which collapse to the same tone at contrast level 1 for some seeds.
   Nested containers keep concentric radii (pane
   20 px, editor canvas 12 px after an 8 px inset; preview stage 8 px, device
   16 px, frame 8 px). Dense desktop controls keep a 32 px visual and a 40 px

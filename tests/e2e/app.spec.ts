@@ -1381,19 +1381,27 @@ test('enables high contrast and locks borders on', async () => {
     await expect(bordersSwitch).toBeDisabled()
     const contrastTrack = contrastSwitch.locator('..').locator('.md-switch__track')
     const bordersTrack = bordersSwitch.locator('..').locator('.md-switch__track')
-    await expect
-      .poll(() => contrastTrack.evaluate((element) => getComputedStyle(element).borderStyle))
-      .toBe('solid')
-    await expect
-      .poll(() => bordersTrack.evaluate((element) => getComputedStyle(element).borderStyle))
-      .toBe('dashed')
-    await expect
-      .poll(() => bordersTrack.evaluate((element) => getComputedStyle(element).backgroundColor))
-      .toBe('rgba(0, 0, 0, 0)')
-    const enabledTrackBg = await contrastTrack.evaluate(
-      (element) => getComputedStyle(element).backgroundColor
-    )
-    expect(enabledTrackBg).not.toBe('rgba(0, 0, 0, 0)')
+    const trackAlpha = (locator: typeof contrastTrack): Promise<number> =>
+      locator.evaluate((element) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 1
+        canvas.height = 1
+        const context = canvas.getContext('2d')
+        if (!context) return -1
+        context.fillStyle = getComputedStyle(element).backgroundColor
+        context.fillRect(0, 0, 1, 1)
+        return context.getImageData(0, 0, 1, 1).data[3] / 255
+      })
+    // Disabled switches must stay on the Material disabled container token
+    // (12%) instead of inheriting high-contrast outline/primary fills.
+    await expect.poll(() => trackAlpha(contrastTrack)).toBeGreaterThan(0.9)
+    await expect.poll(() => trackAlpha(bordersTrack)).toBeLessThan(0.2)
+    const [enabledTrackBg, disabledTrackBg] = await Promise.all([
+      contrastTrack.evaluate((element) => getComputedStyle(element).backgroundColor),
+      bordersTrack.evaluate((element) => getComputedStyle(element).backgroundColor)
+    ])
+    expect(disabledTrackBg).not.toBe(enabledTrackBg)
+    await expect(bordersTrack).toHaveCSS('border-style', 'solid')
     await expect
       .poll(() => bar.evaluate((element) => getComputedStyle(element).borderBottomWidth))
       .toBe('2px')
