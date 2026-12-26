@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.3.1-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
+  <img alt="Version" src="https://img.shields.io/badge/version-1.4.0-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-006494?style=for-the-badge&labelColor=1a2530">&nbsp;&nbsp;&nbsp;
   <img alt="UI languages" src="https://img.shields.io/badge/UI-EN%20%7C%20RU-006494?style=for-the-badge&labelColor=1a2530">
@@ -81,7 +81,7 @@ Release archives are built for Windows (portable zip) and Linux (AppImage and ta
 
 ### Windows
 
-1. Download `WebYou-1.3.1-win-x64.zip` and unpack it into any folder, for example `C:\WebYou`. Keep the folder together: `resources/php` and `resources/templates` must stay next to the executable.
+1. Download `WebYou-1.4.0-win-x64.zip` and unpack it into any folder, for example `C:\WebYou`. Keep the folder together: `resources/php` and `resources/templates` must stay next to the executable.
 2. Run `WebYou.exe`.
 3. Windows SmartScreen may warn you about an unsigned application. Choose **More info**, then **Run anyway**. The app is not signed, so this is expected.
 4. Create a project from a template, or open an existing folder.
@@ -102,8 +102,8 @@ If PHP still can't start, the preview banner shows an **Install PHP** button. It
 
 The release page publishes two x64 archives:
 
-- `WebYou-1.3.1-linux-x86_64.AppImage`: make it executable with `chmod +x WebYou-1.3.1-linux-x86_64.AppImage` and run it.
-- `WebYou-1.3.1-linux-x64.tar.gz`: unpack it and run the `webyou` executable inside.
+- `WebYou-1.4.0-linux-x86_64.AppImage`: make it executable with `chmod +x WebYou-1.4.0-linux-x86_64.AppImage` and run it.
+- `WebYou-1.4.0-linux-x64.tar.gz`: unpack it and run the `webyou` executable inside.
 
 Both include a fully static PHP 8.4.23 build with `mbstring`, `fileinfo`, and `pdo_sqlite`. WebYou prefers that copy. If it can't start, WebYou falls back to a `php` on your `PATH`, and then to the static Node preview server.
 
@@ -136,7 +136,7 @@ On other platforms, skip `npm run fetch-php` and install PHP yourself if you wan
 | `npm run verify-php` | Checks that `resources/php` matches this platform and starts |
 | `npm run licenses` | Regenerates third-party notices |
 | `npm run theme` | Regenerates the static fallback M3 tokens and preview swatches from the default source color |
-| `npm run dist` | Windows portable zip: `dist/WebYou-1.3.1-win-x64.zip` (alias for `dist:win`) |
+| `npm run dist` | Windows portable zip: `dist/WebYou-1.4.0-win-x64.zip` (alias for `dist:win`) |
 | `npm run dist:win` | Builds the Windows zip |
 | `npm run dist:linux` | Builds the Linux AppImage and tar.gz into `dist/` |
 
@@ -199,7 +199,7 @@ Unit tests cover tag insertion and wrapping, generated tag markup, path containm
 | --- | --- | --- |
 | Checks | Ubuntu | `npm ci`, typecheck, unit tests |
 | End-to-end | Windows | Fetches PHP, builds, runs Playwright (traces saved on failure) |
-| Windows package | Windows | Fetches PHP, builds `dist/WebYou-1.3.1-win-x64.zip` |
+| Windows package | Windows | Fetches PHP, builds `dist/WebYou-1.4.0-win-x64.zip` |
 | Linux package | Ubuntu | Fetches static PHP, builds the AppImage and tar.gz |
 
 Pushing a tag such as `v1.0.0` publishes all archives to a GitHub Release. The workflow needs no secrets: builds are unsigned, and only the release job requests `contents: write`.
@@ -227,7 +227,7 @@ The bundled PHP is a separate program under the PHP License 3.01 (`resources/lic
 
 ## Кратко по-русски
 
-WebYou: переносимая среда для первых шагов в веб-разработке. Установка не нужна: распакуйте `WebYou-1.3.1-win-x64.zip` в любую папку и запустите `WebYou.exe`.
+WebYou: переносимая среда для первых шагов в веб-разработке. Установка не нужна: распакуйте `WebYou-1.4.0-win-x64.zip` в любую папку и запустите `WebYou.exe`.
 
 Слева код с подсветкой и автосохранением, справа живой предпросмотр. Внутри уже есть PHP 8.4 и три шаблона: пустая страница, сайт-визитка и форма обратной связи. Интерфейс переключается между русским и английским, а тема бывает светлой, тёмной или системной.
 

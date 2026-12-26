@@ -1,4 +1,4 @@
-WebYou 1.3.1 — portable edition
+WebYou 1.4.0 — portable edition
 ================================
 
 WebYou is a friendly editor for learning to build websites. It runs from any
@@ -35,7 +35,7 @@ Copyright (C) 2026 WebYou.
 
 ---
 
-WebYou 1.3.1 — переносимая версия
+WebYou 1.4.0 — переносимая версия
 =================================
 
 WebYou — дружелюбный редактор для первых шагов в веб-разработке. Работает из
