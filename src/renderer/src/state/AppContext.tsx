@@ -404,6 +404,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       setUpdateDialogOpen(true)
     } else if (
       updater.phase === 'idle' ||
+      updater.phase === 'up-to-date' ||
       updater.phase === 'available' ||
       updater.phase === 'error'
     ) {

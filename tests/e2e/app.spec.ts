@@ -2852,6 +2852,7 @@ test('makes no update requests when both update switches are off and enforces th
     await expect(checkNow).toBeEnabled()
     await checkNow.click()
     await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(2)
+    await expect(updateSection).toContainText('No updates found.')
 
     // Automatic updates force the dependent check switch on and lock it.
     await autoRow.locator('.md-switch').click()
@@ -2878,6 +2879,45 @@ test('makes no update requests when both update switches are off and enforces th
     const requestsAfterDisable = feed.requests.length
     await page.waitForTimeout(250)
     expect(feed.requests.length).toBe(requestsAfterDisable)
+  } finally {
+    await session?.app.close().catch(() => undefined)
+    await feed.close()
+    await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(session.projectsDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('shows update check results in Settings', async () => {
+  test.skip(
+    (process.platform !== 'win32' && process.platform !== 'linux') || process.arch !== 'x64'
+  )
+  const executableName = process.platform === 'win32' ? 'electron.exe' : 'electron'
+  const feed = await startReleaseFeed({
+    version: '99.0.0',
+    executableName,
+    mode: 'no-update'
+  })
+  const session = await launch({
+    env: { WEBYOU_UPDATER_FEED: feed.latestUrl },
+    settings: { autoUpdate: false, checkUpdates: true }
+  })
+  try {
+    const { page } = session
+    await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(1)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
+    const updateSection = dialog.locator('.settings-section', { hasText: 'Updates' })
+    const checkNow = dialog.getByRole('button', { name: 'Check now' })
+
+    await expect(updateSection).toContainText('No updates found.')
+    await checkNow.click()
+    await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(2)
+    await expect(updateSection).toContainText('No updates found.')
+
+    feed.mode = 'release'
+    await checkNow.click()
+    await expect.poll(() => feed.requests.filter((url) => url === '/latest')).toHaveLength(3)
+    await expect(updateSection).toContainText('Update found: WebYou 99.0.0 is available.')
   } finally {
     await session?.app.close().catch(() => undefined)
     await feed.close()

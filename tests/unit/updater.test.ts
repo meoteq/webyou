@@ -695,7 +695,41 @@ describe('updater state machine', () => {
       store.settings = { ...DEFAULT_SETTINGS, autoUpdate: false, checkUpdates: true }
       await updater.syncSettings(store.settings)
       expect(server.requests).toEqual(['/latest'])
-      expect(updater.getState().phase).toBe('idle')
+      expect(updater.getState().phase).toBe('up-to-date')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('reports up-to-date after a successful check finds no newer release', async () => {
+    const server = await startFeedServer()
+    const dataDir = await tempDir('webyou-updater-uptodate-')
+    try {
+      server.setHandler((request, response) => {
+        if (request.url === '/latest') {
+          response.setHeader('content-type', 'application/json')
+          response.end(JSON.stringify({ tag_name: 'v1.2.2', assets: [] }))
+          return
+        }
+        response.statusCode = 404
+        response.end()
+      })
+      const { updater } = createTestUpdater(dataDir, server, {
+        ...DEFAULT_SETTINGS,
+        autoUpdate: false,
+        checkUpdates: true
+      })
+
+      expect(await updater.check()).toMatchObject({
+        phase: 'up-to-date',
+        availableVersion: null,
+        error: null
+      })
+      expect((await updater.check()).phase).toBe('up-to-date')
+      expect(server.requests).toEqual(['/latest', '/latest'])
+
+      await updater.syncSettings({ ...DEFAULT_SETTINGS, autoUpdate: false, checkUpdates: false })
+      expect(updater.getState()).toMatchObject({ phase: 'idle', availableVersion: null })
     } finally {
       await server.close()
     }

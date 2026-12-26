@@ -30,6 +30,7 @@ export interface Settings {
 export type UpdaterPhase =
   | 'idle'
   | 'checking'
+  | 'up-to-date'
   | 'available'
   | 'downloading'
   | 'ready'

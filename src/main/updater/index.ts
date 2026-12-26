@@ -460,7 +460,7 @@ export class Updater {
       if (release.draft === true || release.prerelease === true) {
         return this.setState({
           ...defaultUpdaterState(this.options.currentVersion),
-          phase: 'idle'
+          phase: 'up-to-date'
         })
       }
       const version =
@@ -470,7 +470,7 @@ export class Updater {
       if (!isNewerVersion(version, this.options.currentVersion)) {
         return this.setState({
           ...defaultUpdaterState(this.options.currentVersion),
-          phase: 'idle'
+          phase: 'up-to-date'
         })
       }
 

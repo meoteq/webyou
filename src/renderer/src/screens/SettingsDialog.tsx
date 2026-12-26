@@ -169,6 +169,7 @@ export function SettingsDialog(): ReactNode {
     ? t('settings.phpFound', { version: appInfo.phpVersion })
     : t('settings.phpMissing')
 
+  const updatesEnabled = settings.autoUpdate || settings.checkUpdates
   const updateStatus =
     updater.phase === 'checking'
       ? t('settings.checkingNow')
@@ -182,12 +183,13 @@ export function SettingsDialog(): ReactNode {
               ? t('updater.installing')
               : updater.phase === 'error' && updater.error
                 ? t(updater.error)
-                : settings.autoUpdate || settings.checkUpdates
-                  ? t('settings.updateIdle')
-                  : t('settings.updateDisabled')
+                : updater.phase === 'up-to-date' && updatesEnabled
+                  ? t('settings.updateNotFound')
+                  : updatesEnabled
+                    ? t('settings.updateIdle')
+                    : t('settings.updateDisabled')
   const updateBusy =
     updater.phase === 'checking' || updater.phase === 'downloading' || updater.phase === 'installing'
-  const updatesEnabled = settings.autoUpdate || settings.checkUpdates
 
   return (
     <Dialog
