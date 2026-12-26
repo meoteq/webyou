@@ -267,7 +267,12 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   `env(titlebar-area-width)` / `env(titlebar-area-x)` plus the app-bar gap, with
   a 138 px fallback for the Windows/Linux caption controls. Do not hardcode a
   fixed inset; zoom and Windows 10 caption geometry can exceed it.
-- The minimum window size is 800×560. `@shared/layout` defines
+- The minimum window size is 800×560. First launch opens maximized with
+  1460×940 restore bounds. Main loads and saves the normal size and maximized
+  flag in `window-state.json` (`@shared/window-state`), clamps saved bounds to
+  the current work area, debounces resize saves, and writes synchronously on
+  close. Minimizing must never be persisted: closing while minimized restores
+  the last maximized flag instead. `@shared/layout` defines
   `COMPACT_MAX_WIDTH = 1039` and `MEDIUM_MAX_WIDTH = 1179`. At compact widths
   the files tree becomes a modal supporting drawer and the tag shelf opens
   from the rail; editor/preview split state, files-pane width, and open tabs
@@ -404,22 +409,24 @@ Use placeholders such as `<project-root>` when documentation needs a path.
 - Packaged: `data/` next to the executable when writable, otherwise
   `%APPDATA%\webyou` on Windows or `~/.config/webyou` on Linux.
 - `WEBYOU_DATA_DIR` overrides everything and is used by E2E and smoke tests.
-- Contents: `settings.json`, `recent-projects.json`, `php/php.ini`; `updates/`
-  holds downloaded/staged updates and `install.log`.
+- Contents: `settings.json`, `window-state.json`, `recent-projects.json`,
+  `php/php.ini`; `updates/` holds downloaded/staged updates and `install.log`.
 
 ## Tests
 
 Unit tests (`tests/unit`) cover pure helpers: tag insertion and markup, path
 containment, PHP environment and error parsing, preview page selection, panel
-layout limits, file-name rules, IPC/OS error keys, title-bar colors, dynamic
-color scheme generation and contrast, text context menu, and updater version
-selection, archive extraction, and install script execution.
+layout limits, window geometry rules, file-name rules, IPC/OS error keys,
+title-bar colors, dynamic color scheme generation and contrast, text context
+menu, and updater version selection, archive extraction, and install script
+execution.
 
 E2E tests (`tests/e2e/app.spec.ts`) launch the real Electron app with a
 temporary `WEBYOU_DATA_DIR`. They cover templates, editing and preview,
 tag insertion and undo, panel resizing, device widths, language and theme,
 dynamic and custom accent colors, PHP execution and syntax errors, save-on-close,
-conflicts, external changes, renames, deep trees, tab scrolling and keyboard navigation, connected button
+conflicts, external changes, renames, deep trees, window size and maximized
+state persistence, tab scrolling and keyboard navigation, connected button
 groups, the editor floating toolbar, title-bar behavior, context menus, and
 updater toggles, availability chip, download/staging dialog, and error states.
 
@@ -427,8 +434,10 @@ E2E specifics:
 
 - Run the spec as a file: `npx playwright test app.spec.ts`.
 - Workers are 1; localStorage is cleared between scenarios.
-- `launch()` pins the default 1460×940 window after mapping so tiling window
-  managers cannot change the initial layout class.
+- `launch()` unmaximizes and pins the default 1460×940 window after mapping so
+  tiling window managers cannot change the initial layout class. Window-state
+  scenarios pass `pinWindow: false`; tiling compositors such as Hyprland ignore
+  requested initial bounds, so exact restored-bounds checks skip them.
 - Updater E2E tests set `WEBYOU_UPDATER_FEED` to a local release feed from
   `tests/e2e/updater-feed.ts`; unpackaged runs cannot install, so restart
   error handling is tested instead of replacing app files.

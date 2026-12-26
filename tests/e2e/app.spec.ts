@@ -24,11 +24,15 @@ interface LaunchOptions {
   env?: Record<string, string>
   settings?: Record<string, unknown>
   args?: string[]
+  dataDir?: string
+  projectsDir?: string
+  pinWindow?: boolean
 }
 
 async function launch(options: LaunchOptions = {}): Promise<Session> {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-data-'))
-  const projectsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-projects-'))
+  const dataDir = options.dataDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-data-')))
+  const projectsDir =
+    options.projectsDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-projects-')))
   if (options.settings) {
     await fs.writeFile(
       path.join(dataDir, 'settings.json'),
@@ -46,13 +50,18 @@ async function launch(options: LaunchOptions = {}): Promise<Session> {
   const page = await app.firstWindow()
   page.on('pageerror', (error) => console.error('[renderer]', error))
   await page.waitForSelector('.start-screen')
-  // Some Linux window managers tile new windows to the work area after they
-  // are mapped. Pin the app's default size so layout scenarios start from the
-  // same 1460×940 desktop class everywhere.
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.setBounds({ width: 1460, height: 940 })
-  })
-  await page.waitForFunction(() => window.innerWidth === 1460).catch(() => undefined)
+  if (options.pinWindow !== false) {
+    // Some Linux window managers tile new windows to the work area after they
+    // are mapped. Pin the app's default size so layout scenarios start from
+    // the same 1460×940 desktop class everywhere.
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      if (!window) return
+      if (window.isMaximized()) window.unmaximize()
+      window.setBounds({ width: 1460, height: 940 })
+    })
+    await page.waitForFunction(() => window.innerWidth === 1460).catch(() => undefined)
+  }
   await page.evaluate(() => localStorage.clear())
   await page.evaluate(async () => {
     const api = (window as unknown as { webyou: { settings: { set: (patch: object) => Promise<unknown> } } }).webyou
@@ -87,10 +96,20 @@ async function stubTrash(app: ElectronApplication): Promise<void> {
   })
 }
 
-async function close(session: Session): Promise<void> {
+async function close(session: Session, options: { keepData?: boolean } = {}): Promise<void> {
   await session.app.close().catch(() => undefined)
-  await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+  if (!options.keepData) {
+    await fs.rm(session.dataDir, { recursive: true, force: true }).catch(() => undefined)
+  }
   await fs.rm(session.projectsDir, { recursive: true, force: true }).catch(() => undefined)
+}
+
+async function closeWindow(session: Session): Promise<void> {
+  const closed = session.app.waitForEvent('close', { timeout: 30_000 })
+  await session.app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.close()
+  })
+  await closed
 }
 
 async function createProject(
@@ -2297,6 +2316,114 @@ test('shows deeply nested files and scrolls the tree sideways', async () => {
     expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth)
   } finally {
     await close(session)
+  }
+})
+
+test('opens maximized on first launch and keeps it maximized after closing minimized', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-data-'))
+  const projectsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-projects-'))
+  let session: Session | null = null
+  try {
+    session = await launch({ dataDir, projectsDir, pinWindow: false })
+    await expect
+      .poll(() =>
+        session!.app.evaluate(({ BrowserWindow }) => {
+          const window = BrowserWindow.getAllWindows()[0]
+          return {
+            maximized: window?.isMaximized() ?? false,
+            minimized: window?.isMinimized() ?? true
+          }
+        })
+      )
+      .toEqual({ maximized: true, minimized: false })
+
+    await session.app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.minimize()
+    })
+    await expect
+      .poll(() =>
+        session!.app.evaluate(
+          ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized() ?? false
+        )
+      )
+      .toBe(true)
+
+    await closeWindow(session)
+    const saved = JSON.parse(
+      await fs.readFile(path.join(dataDir, 'window-state.json'), 'utf8')
+    ) as { width: number; height: number; maximized: boolean }
+    expect(saved.maximized).toBe(true)
+    expect(saved.width).toBeGreaterThanOrEqual(800)
+    expect(saved.height).toBeGreaterThanOrEqual(560)
+
+    session = await launch({ dataDir, projectsDir, pinWindow: false })
+    await expect
+      .poll(() =>
+        session!.app.evaluate(({ BrowserWindow }) => {
+          const window = BrowserWindow.getAllWindows()[0]
+          return {
+            maximized: window?.isMaximized() ?? false,
+            minimized: window?.isMinimized() ?? true
+          }
+        })
+      )
+      .toEqual({ maximized: true, minimized: false })
+  } finally {
+    await session?.app.close().catch(() => undefined)
+    await fs.rm(dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(projectsDir, { recursive: true, force: true }).catch(() => undefined)
+  }
+})
+
+test('remembers the restored window size across launches', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-data-'))
+  const projectsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webyou-projects-'))
+  try {
+    await fs.writeFile(
+      path.join(dataDir, 'window-state.json'),
+      JSON.stringify({ width: 1200, height: 800, maximized: false }),
+      'utf8'
+    )
+    let session = await launch({ dataDir, projectsDir, pinWindow: false })
+    try {
+      await setWindowSize(session, 1080, 700)
+      await expect
+        .poll(() =>
+          session.app.evaluate(({ BrowserWindow }) => {
+            const bounds = BrowserWindow.getAllWindows()[0]?.getBounds()
+            return { width: bounds?.width ?? 0, height: bounds?.height ?? 0 }
+          })
+        )
+        .toEqual({ width: 1080, height: 700 })
+
+      await closeWindow(session)
+      await expect(
+        fs.readFile(path.join(dataDir, 'window-state.json'), 'utf8').then(JSON.parse)
+      ).resolves.toEqual({ width: 1080, height: 700, maximized: false })
+
+      session = await launch({ dataDir, projectsDir, pinWindow: false })
+      const restored = await session.app.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        const bounds = window?.getBounds()
+        return {
+          width: bounds?.width ?? 0,
+          height: bounds?.height ?? 0,
+          maximized: window?.isMaximized() ?? true,
+          minimized: window?.isMinimized() ?? true
+        }
+      })
+      expect(restored.minimized).toBe(false)
+      // Tiling compositors such as Hyprland place new windows in their own
+      // layout and ignore the requested initial bounds.
+      if (!process.env.HYPRLAND_INSTANCE_SIGNATURE) {
+        expect(restored).toMatchObject({ width: 1080, height: 700, maximized: false })
+      }
+    } finally {
+      await session.app.close().catch(() => undefined)
+    }
+  } finally {
+    await fs.rm(dataDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(projectsDir, { recursive: true, force: true }).catch(() => undefined)
   }
 })
 

@@ -19,8 +19,17 @@ import {
   zoomFactorForAppScale
 } from '@shared/settings'
 import type { Settings } from '@shared/types'
+import {
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  defaultWindowState,
+  sanitizeWindowState,
+  type WindowSize,
+  type WindowState
+} from '@shared/window-state'
 import { registerIpc } from './ipc'
 import { getSettings, resolveDataDir } from './settings'
+import { loadWindowState, saveWindowState } from './window-state'
 import {
   acceptSystemAccent,
   cachedSystemAccent,
@@ -37,6 +46,7 @@ const FLUSH_TIMEOUT = 6000
 
 let mainWindow: BrowserWindow | null = null
 let currentSettings: Settings | null = null
+let savedWindowState: WindowState | null = null
 let updater: Updater | null = null
 let stopServices: (() => Promise<void>) | null = null
 let forceQuit = false
@@ -134,17 +144,66 @@ function surfaceColors(): { background: string; foreground: string } {
   return windowColors(nativeTheme.shouldUseDarkColors, accent, highContrast)
 }
 
-function systemScaleFactor(window?: BrowserWindow | null): number {
+function displayFor(window?: BrowserWindow | null): Electron.Display | null {
   try {
-    const display =
-      window && !window.isDestroyed()
-        ? screen.getDisplayMatching(window.getBounds())
-        : screen.getPrimaryDisplay()
-    const factor = display.scaleFactor
-    return Number.isFinite(factor) && factor > 0 ? factor : 1
+    return window && !window.isDestroyed()
+      ? screen.getDisplayMatching(window.getBounds())
+      : screen.getPrimaryDisplay()
   } catch {
-    return 1
+    return null
   }
+}
+
+function systemScaleFactor(window?: BrowserWindow | null): number {
+  const factor = displayFor(window)?.scaleFactor
+  return typeof factor === 'number' && Number.isFinite(factor) && factor > 0 ? factor : 1
+}
+
+function displayWorkAreaSize(window?: BrowserWindow | null): WindowSize {
+  const size = displayFor(window)?.workAreaSize
+  return {
+    width:
+      typeof size?.width === 'number' && Number.isFinite(size.width) && size.width > 0
+        ? size.width
+        : Number.POSITIVE_INFINITY,
+    height:
+      typeof size?.height === 'number' && Number.isFinite(size.height) && size.height > 0
+        ? size.height
+        : Number.POSITIVE_INFINITY
+  }
+}
+
+/**
+ * Some Linux compositors report tiled windows as maximized. Requiring the
+ * work-area geometry keeps the saved normal size accurate there.
+ */
+function isActuallyMaximized(window: BrowserWindow): boolean {
+  if (!window.isMaximized()) return false
+  if (process.platform !== 'linux') return true
+  try {
+    const bounds = window.getBounds()
+    const area = screen.getDisplayMatching(bounds).workArea
+    return bounds.width >= area.width - 8 && bounds.height >= area.height - 8
+  } catch {
+    return true
+  }
+}
+
+/** Saves normal bounds, never the minimized state, plus the maximized flag. */
+function captureWindowState(window: BrowserWindow, lastKnownMaximized: boolean): WindowState {
+  const minimized = window.isMinimized()
+  // Minimizing makes Electron report the window as unmaximized on some
+  // platforms, so the last real maximize/unmaximize event is authoritative
+  // while minimized. Normal windows must actually fill the work area to count
+  // as maximized, which filters out tiling compositors reporting them so.
+  const maximized = minimized ? lastKnownMaximized : isActuallyMaximized(window)
+  const bounds = maximized || minimized ? window.getNormalBounds() : window.getBounds()
+  return (
+    sanitizeWindowState(
+      { width: bounds.width, height: bounds.height, maximized },
+      displayWorkAreaSize(window)
+    ) ?? defaultWindowState()
+  )
 }
 
 function appScale(): number {
@@ -301,12 +360,13 @@ function lockNavigation(window: BrowserWindow): void {
 
 function createWindow(): void {
   const colors = surfaceColors()
+  const initialState = savedWindowState ?? defaultWindowState()
 
   const window = new BrowserWindow({
-    width: 1460,
-    height: 940,
-    minWidth: 800,
-    minHeight: 560,
+    width: initialState.width,
+    height: initialState.height,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     show: false,
     backgroundColor: colors.background,
     title: 'WebYou',
@@ -352,7 +412,66 @@ function createWindow(): void {
   screen.on('display-metrics-changed', onDisplayMetricsChanged)
   window.on('move', syncDisplayScale)
 
+  // Track the restored size and maximized flag separately from the current
+  // bounds. Minimizing must never be persisted as the next launch state.
+  let lastKnownMaximized = initialState.maximized
+  let windowReadyForState = false
+  let windowStateTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingUnmaximize: ReturnType<typeof setTimeout> | null = null
+  const clearPendingUnmaximize = (): void => {
+    if (!pendingUnmaximize) return
+    clearTimeout(pendingUnmaximize)
+    pendingUnmaximize = null
+  }
+  const currentWindowState = (): WindowState =>
+    windowReadyForState ? captureWindowState(window, lastKnownMaximized) : initialState
+  const persistWindowState = (): void => {
+    if (window.isDestroyed()) return
+    if (windowStateTimer) {
+      clearTimeout(windowStateTimer)
+      windowStateTimer = null
+    }
+    const next = currentWindowState()
+    savedWindowState = next
+    saveWindowState(next)
+  }
+  const scheduleWindowStateSave = (): void => {
+    if (!windowReadyForState) return
+    if (windowStateTimer) clearTimeout(windowStateTimer)
+    windowStateTimer = setTimeout(() => {
+      windowStateTimer = null
+      if (window.isDestroyed()) return
+      const next = currentWindowState()
+      savedWindowState = next
+      saveWindowState(next)
+    }, 250)
+  }
+  window.on('resize', scheduleWindowStateSave)
+  window.on('minimize', clearPendingUnmaximize)
+  window.on('maximize', () => {
+    clearPendingUnmaximize()
+    lastKnownMaximized = true
+    window.webContents.send('window:maximized', true)
+    scheduleWindowStateSave()
+  })
+  window.on('unmaximize', () => {
+    // Minimizing a maximized window can emit unmaximize just before minimize
+    // on some platforms, so wait one turn before forgetting the state. It
+    // must not erase the maximized flag saved for the next launch.
+    if (window.isMinimized()) return
+    window.webContents.send('window:maximized', false)
+    clearPendingUnmaximize()
+    pendingUnmaximize = setTimeout(() => {
+      pendingUnmaximize = null
+      if (window.isDestroyed() || window.isMinimized()) return
+      lastKnownMaximized = false
+      scheduleWindowStateSave()
+    }, 0)
+  })
+
   window.on('ready-to-show', () => {
+    if (initialState.maximized) window.maximize()
+    windowReadyForState = true
     window.show()
   })
 
@@ -361,6 +480,7 @@ function createWindow(): void {
   let allowClose = false
   let closePending = false
   window.on('close', (event) => {
+    persistWindowState()
     if (allowClose || forceQuit) return
     event.preventDefault()
     if (closePending) return
@@ -401,6 +521,8 @@ function createWindow(): void {
   })
 
   window.on('closed', () => {
+    if (windowStateTimer) clearTimeout(windowStateTimer)
+    clearPendingUnmaximize()
     systemPreferences.removeListener('accent-color-changed', onAccentChanged)
     screen.removeListener('display-metrics-changed', onDisplayMetricsChanged)
     stopWatchingAccent()
@@ -411,8 +533,6 @@ function createWindow(): void {
     void refreshAccent(true)
   })
 
-  window.on('maximize', () => window.webContents.send('window:maximized', true))
-  window.on('unmaximize', () => window.webContents.send('window:maximized', false))
   nativeTheme.on('updated', () => {
     if (window.isDestroyed()) return
     applyWindowChrome(window)
@@ -498,6 +618,9 @@ if (!hasLock) {
         app.quit()
       }
     })
+    const workArea = displayWorkAreaSize()
+    savedWindowState =
+      (await loadWindowState(workArea)) ?? sanitizeWindowState(defaultWindowState(), workArea)
     createWindow()
     void updater.startup()
 
