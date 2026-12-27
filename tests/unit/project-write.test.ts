@@ -5,7 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const hooks = vi.hoisted(() => ({
   afterTempWrite: null as null | (() => Promise<void>),
-  failTempRename: false
+  failTempRename: false,
+  failCopy: false
 }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -30,6 +31,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
         throw error
       }
       return actual.rename(...args)
+    },
+    cp: async (...args: Parameters<typeof actual.cp>) => {
+      if (hooks.failCopy) {
+        const error = new Error('EIO: i/o error') as NodeJS.ErrnoException
+        error.code = 'EIO'
+        throw error
+      }
+      return actual.cp(...args)
     }
   }
   return { ...actual, default: wrapped }
@@ -48,7 +57,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { ProjectManager } from '../../src/main/project'
+import { createProjectFromTemplate, ProjectManager } from '../../src/main/project'
 
 let tempBase = ''
 
@@ -63,6 +72,7 @@ afterAll(async () => {
 beforeEach(() => {
   hooks.afterTempWrite = null
   hooks.failTempRename = false
+  hooks.failCopy = false
 })
 
 async function makeProject(): Promise<{ root: string; manager: ProjectManager }> {
@@ -144,5 +154,25 @@ describe('ProjectManager.write', () => {
     } finally {
       await manager.close()
     }
+  })
+})
+
+describe('createProjectFromTemplate', () => {
+  it('removes the partial folder after a copy failure and allows retrying', async () => {
+    const parent = await fs.mkdtemp(path.join(tempBase, 'template-'))
+    hooks.failCopy = true
+    await expect(
+      createProjectFromTemplate('blank', parent, 'broken-site', 'en')
+    ).rejects.toMatchObject({ code: 'EIO' })
+    await expect(fs.stat(path.join(parent, 'broken-site'))).rejects.toMatchObject({
+      code: 'ENOENT'
+    })
+
+    hooks.failCopy = false
+    const created = await createProjectFromTemplate('blank', parent, 'broken-site', 'en')
+    expect(created.name).toBe('broken-site')
+    await expect(fs.readFile(path.join(created.root, 'index.html'), 'utf8')).resolves.toContain(
+      '<!doctype html>'
+    )
   })
 })

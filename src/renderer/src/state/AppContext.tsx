@@ -168,7 +168,7 @@ interface AppContextValue extends LayoutState {
   closeProject: () => Promise<void>
   refreshTree: () => Promise<void>
   openFile: (path: string, location?: { line: number; column: number }) => Promise<void>
-  closeTab: (path: string) => Promise<void>
+  closeTab: (path: string) => Promise<boolean>
   updateContent: (path: string, content: string) => void
   saveTab: (path: string) => void
   saveActive: () => void
@@ -1049,27 +1049,28 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     })
   }
 
-  const closeTab = async (path: string): Promise<void> => {
+  const closeTab = async (path: string): Promise<boolean> => {
     const tab = tabsRef.current.find((item) => samePath(item.path, path))
-    if (!tab) return
+    if (!tab) return true
     clearSaveTimer(path)
     if (!tab.binary && tab.content !== tab.saved) {
       // An orphaned buffer cannot be written back silently; closing must be a
       // deliberate choice. A save failure keeps the tab open and names the file.
       if (tab.orphaned) {
         setSaveFailure({ action: 'tab', tabPath: tab.path, files: [describeFailure(tab)] })
-        return
+        return false
       }
       const ok = await queueSaveRef.current(tab.path)
       if (!ok) {
         // The conflict dialog already explains this tab; don't stack dialogs.
-        if (hasConflict(tab.path)) return
+        if (hasConflict(tab.path)) return false
         const current = tabsRef.current.find((item) => samePath(item.path, path)) ?? tab
         setSaveFailure({ action: 'tab', tabPath: current.path, files: [describeFailure(current)] })
-        return
+        return false
       }
     }
     removeTabFromState(tab.path)
+    return true
   }
 
   const updateContent = (path: string, content: string): void => {

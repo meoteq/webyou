@@ -60,11 +60,13 @@ function installResizeShield(onMove: (event: PointerEvent) => void): void {
     shield.removeEventListener('pointermove', onMove)
     shield.removeEventListener('pointerup', onUp)
     shield.removeEventListener('pointercancel', onUp)
+    window.removeEventListener('blur', onUp)
     shield.remove()
   }
   shield.addEventListener('pointermove', onMove)
   shield.addEventListener('pointerup', onUp)
   shield.addEventListener('pointercancel', onUp)
+  window.addEventListener('blur', onUp)
 }
 
 export function Workspace(): ReactNode {

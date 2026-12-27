@@ -182,7 +182,7 @@ export function EditorPane(): ReactNode {
 
   const closeTabs = async (paths: string[]): Promise<void> => {
     for (const path of paths) {
-      await closeTab(path)
+      if (!(await closeTab(path))) break
     }
   }
 

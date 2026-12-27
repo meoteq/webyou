@@ -392,6 +392,11 @@ export async function createProjectFromTemplate(
   if (!sourceStat?.isDirectory()) fail('TEMPLATE_MISSING')
 
   await fs.mkdir(target, { recursive: false })
-  await fs.cp(source, target, { recursive: true })
+  try {
+    await fs.cp(source, target, { recursive: true })
+  } catch (error) {
+    await fs.rm(target, { recursive: true, force: true }).catch(() => undefined)
+    throw error
+  }
   return { root: target, name: safeName }
 }

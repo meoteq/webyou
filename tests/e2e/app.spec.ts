@@ -1296,6 +1296,34 @@ test('resizes and remembers the files pane width', async () => {
   }
 })
 
+test('clears the resize shield when the window loses focus', async () => {
+  const session = await launch()
+  try {
+    const { page } = session
+    await createProject(session, 'Blank page', 'e2e-resize-blur')
+    const splitter = await page.locator('.tree-splitter').boundingBox()
+    if (!splitter) throw new Error('files pane splitter is not rendered')
+    const y = splitter.y + splitter.height / 2
+    await page.mouse.move(splitter.x + splitter.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(splitter.x + 40, y)
+    await expect(page.locator('.resize-shield')).toHaveCount(1)
+
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect(page.locator('.resize-shield')).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveClass(/is-resizing/)
+    await page.mouse.up()
+
+    await page
+      .locator('.app-bar')
+      .getByRole('button', { name: 'Settings', exact: true })
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  } finally {
+    await close(session)
+  }
+})
+
 test('keeps the real device widths in the preview', async () => {
   const session = await launch()
   try {
@@ -2349,6 +2377,58 @@ test('keeps an orphaned buffer when a dirty file is deleted outside', async () =
     await expect(banner).toHaveCount(0)
     await expect(page.locator('.file-tab.is-dirty')).toHaveCount(0)
     expect(await fs.readFile(file, 'utf8')).toContain('ORPHAN-MARKER')
+  } finally {
+    await close(session)
+  }
+})
+
+test('keeps the first close failure when closing all tabs', async () => {
+  const session = await launch()
+  const { page, projectsDir } = session
+  const root = path.join(projectsDir, 'e2e-close-all')
+  const first = path.join(root, 'index.html')
+  const second = path.join(root, 'page-2.html')
+  try {
+    await createProject(session, 'Blank page', 'e2e-close-all')
+    await fs.writeFile(second, '<p>two</p>', 'utf8')
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await page.locator('.tree-row__name', { hasText: 'page-2.html' }).click()
+    await expect(page.getByRole('tab', { name: /page-2\.html/ })).toBeVisible()
+    await setAutoSaveDelay(page)
+    await replaceEditorContent(page, '<p>SECOND-LOCAL</p>')
+    await expect(page.locator('.file-tab.is-dirty')).toHaveCount(1)
+    await page.getByRole('tab', { name: /index\.html/ }).click()
+    await replaceEditorContent(page, '<p>FIRST-LOCAL</p>')
+    await expect(page.locator('.file-tab.is-dirty')).toHaveCount(2)
+
+    await fs.rm(first)
+    await fs.rm(second)
+    await expect(page.locator('.editor-banner')).toContainText('This file was deleted on disk.', {
+      timeout: 20_000
+    })
+    await page.getByRole('tab', { name: /page-2\.html/ }).click()
+    await expect(page.locator('.editor-banner')).toContainText('This file was deleted on disk.', {
+      timeout: 20_000
+    })
+
+    await page.getByRole('tab', { name: /page-2\.html/ }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Close all tabs', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(
+      dialog.getByRole('heading', { name: 'Some files could not be saved' })
+    ).toBeVisible()
+    await expect(dialog.locator('.save-failure-list')).toContainText('index.html')
+    await expect(dialog.locator('.save-failure-list')).not.toContainText('page-2.html')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('tab')).toHaveCount(2)
+    await expect(page.locator('.file-tab.is-dirty')).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Close index.html' }).click()
+    await dialog.getByRole('button', { name: 'Discard and close' }).click()
+    await expect(page.getByRole('tab')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Close page-2.html' }).click()
+    await dialog.getByRole('button', { name: 'Discard and close' }).click()
+    await expect(page.getByRole('tab')).toHaveCount(0)
   } finally {
     await close(session)
   }

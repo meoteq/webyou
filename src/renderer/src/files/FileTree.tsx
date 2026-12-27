@@ -11,7 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { FileNode } from '@shared/types'
 import { errorKey } from '@shared/errors'
-import { basenameText, extnameText } from '@shared/path-text'
+import { extnameText } from '@shared/path-text'
 import { isValidEntryName } from '@shared/names'
 import { Icon, type IconName } from '../components/Icon'
 import { IconButton, Button } from '../components/Button'
@@ -33,12 +33,6 @@ function iconFor(name: string): IconName {
   }
   if (extension === '.json') return 'terminal'
   return 'file'
-}
-
-function parentOf(path: string): string {
-  const normalized = path.replace(/[\\/]+$/, '')
-  const index = Math.max(normalized.lastIndexOf('\\'), normalized.lastIndexOf('/'))
-  return index > 0 ? normalized.slice(0, index) : normalized
 }
 
 interface MenuState {
@@ -593,16 +587,4 @@ function NameDialog({
       </form>
     </Dialog>
   )
-}
-
-/** The parent directory for a path; exported for file actions in other panes. */
-export function parentDirectory(path: string): string {
-  return parentOf(path)
-}
-
-/** File name without extension, useful for suggestions. */
-export function fileStem(path: string): string {
-  const name = basenameText(path)
-  const index = name.lastIndexOf('.')
-  return index > 0 ? name.slice(0, index) : name
 }
