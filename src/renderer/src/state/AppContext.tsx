@@ -36,8 +36,13 @@ import {
   basenameText,
   dirnameRelative,
   extnameText,
+  isCaseSensitivePlatform,
   joinPathText,
-  relativePosixText
+  pathKey as pathKeyText,
+  relativePosixText,
+  samePath as samePathText,
+  startsWithPath as startsWithPathText,
+  tabsStorageKey
 } from '@shared/path-text'
 import { isPreviewablePage, pickEntryPage, pickPreviewPage } from '@shared/preview'
 import { errorKey } from '@shared/errors'
@@ -51,6 +56,7 @@ import {
 import i18n, { applyLanguage } from '../i18n'
 import { getApi } from '../lib/api'
 import type { EditorHandle } from '../editor/editor-handle'
+import { canApplyExternalReload, canCheckExternalConflict } from './external-reload'
 
 export interface OpenTab {
   path: string
@@ -230,13 +236,12 @@ function readLayout(): LayoutState {
   }
 }
 
-function tabsStorageKey(root: string): string {
-  return `webyou.tabs:${root.toLowerCase()}`
-}
-
-function readStoredTabs(root: string): { paths: string[]; activePath: string | null } {
+function readStoredTabs(
+  root: string,
+  caseSensitive: boolean
+): { paths: string[]; activePath: string | null } {
   try {
-    const raw = localStorage.getItem(tabsStorageKey(root))
+    const raw = localStorage.getItem(tabsStorageKey(root, caseSensitive))
     if (!raw) return { paths: [], activePath: null }
     const parsed = JSON.parse(raw) as { paths?: unknown; activePath?: unknown }
     const paths = Array.isArray(parsed.paths)
@@ -261,16 +266,6 @@ function flattenFiles(nodes: FileNode[]): FileNode[] {
   }
   walk(nodes)
   return files
-}
-
-function samePath(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase()
-}
-
-function startsWithPath(candidate: string, base: string): boolean {
-  const lower = candidate.toLowerCase()
-  const baseLower = base.toLowerCase()
-  return lower === baseLower || lower.startsWith(`${baseLower}\\`) || lower.startsWith(`${baseLower}/`)
 }
 
 function mergeRuntimeProblems(previous: Problem[], incoming: Problem[]): Problem[] {
@@ -316,6 +311,11 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     () => startup?.systemAccent ?? null
   )
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
+  const caseSensitive = isCaseSensitivePlatform(appInfo?.platform)
+  const samePath = (a: string, b: string): boolean => samePathText(a, b, caseSensitive)
+  const startsWithPath = (candidate: string, base: string): boolean =>
+    startsWithPathText(candidate, base, caseSensitive)
+  const pathKey = (value: string): string => pathKeyText(value, caseSensitive)
   const [project, setProject] = useState<ProjectInfo | null>(null)
   const [recent, setRecent] = useState<RecentProject[]>([])
   const [tree, setTree] = useState<FileNode[]>([])
@@ -473,11 +473,11 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   }
 
   const performSave = async (path: string): Promise<boolean> => {
-    const tab = tabsRef.current.find((item) => item.path === path)
+    const tab = tabsRef.current.find((item) => samePath(item.path, path))
     if (!tab || tab.binary || tab.content === tab.saved) return true
     const content = tab.content
     const orphaned = Boolean(tab.orphaned)
-    lastWrite.current.set(path.toLowerCase(), Date.now())
+    lastWrite.current.set(pathKey(path), Date.now())
     try {
       const result = await api.fs.write({
         path,
@@ -490,7 +490,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       saveErrors.current.delete(path)
       removeConflict(path)
       const nextTabs = tabsRef.current.map((item) =>
-        item.path === path
+        samePath(item.path, path)
           ? { ...item, saved: content, mtime: result.mtime, orphaned: false }
           : item
       )
@@ -501,7 +501,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       setPreviewReload((value) => value + 1)
       if (tab.relative.toLowerCase().endsWith('.php')) setRuntimeProblems([])
       void runLints(tab, content)
-      const latest = tabsRef.current.find((item) => item.path === path)
+      const latest = tabsRef.current.find((item) => samePath(item.path, path))
       if (latest && latest.content !== content && !latest.orphaned) {
         saveTimers.current.set(
           path,
@@ -570,7 +570,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   }
 
   const saveActive = (): void => {
-    const path = tabsRef.current.find((item) => item.path === activePath)?.path
+    const path = tabsRef.current.find((item) => activePath && samePath(item.path, activePath))?.path
     if (path) saveTab(path)
   }
 
@@ -628,7 +628,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     const result: FileReadResult = await api.fs.read(absolute)
     return {
       path: result.path,
-      relative: relativePosixText(root, result.path),
+      relative: relativePosixText(root, result.path, caseSensitive),
       name: basenameText(result.path),
       content: result.content,
       saved: result.content,
@@ -674,12 +674,12 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     setServer(status)
 
     const files = flattenFiles(treeResult.nodes).map((node) => node.path)
-    const lowerFiles = new Set(files.map((item) => item.toLowerCase()))
+    const fileKeys = new Set(files.map((item) => pathKey(item)))
     const entry = pickEntryPage(files)
-    const stored = readStoredTabs(info.root)
+    const stored = readStoredTabs(info.root, caseSensitive)
     const restored: OpenTab[] = []
     for (const storedPath of stored.paths) {
-      if (!lowerFiles.has(storedPath.toLowerCase())) continue
+      if (!fileKeys.has(pathKey(storedPath))) continue
       const tab = await readTab(storedPath, info.root).catch(() => null)
       if (tab) restored.push(tab)
     }
@@ -788,18 +788,18 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     if (!project) return
     try {
       localStorage.setItem(
-        tabsStorageKey(project.root),
+        tabsStorageKey(project.root, caseSensitive),
         JSON.stringify({ paths: tabs.map((tab) => tab.path), activePath })
       )
     } catch {
       // Ignore storage failures.
     }
     // `tabsKey` intentionally captures open paths without depending on content.
-  }, [tabsKey, activePath, project])
+  }, [tabsKey, activePath, project, caseSensitive])
 
   const activeTab = useMemo(
-    () => tabs.find((tab) => tab.path === activePath) ?? null,
-    [tabs, activePath]
+    () => (activePath ? tabs.find((tab) => samePath(tab.path, activePath)) ?? null : null),
+    [tabs, activePath, caseSensitive]
   )
 
   useEffect(() => {
@@ -910,10 +910,11 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       return
     }
     if (event.type !== 'changed' && event.type !== 'created') return
-    const written = lastWrite.current.get(event.path.toLowerCase()) ?? 0
+    const written = lastWrite.current.get(pathKey(event.path)) ?? 0
     if (Date.now() - written < 1500) return
     const tab = tabsRef.current.find((item) => samePath(item.path, event.path))
     if (!tab || tab.binary) return
+    const snapshot = { saved: tab.saved, mtime: tab.mtime }
 
     if (tab.content !== tab.saved) {
       // The file changed on disk while this tab has unsaved edits. Compare the
@@ -922,29 +923,12 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
         .read(event.path)
         .then((result) => {
           const current = tabsRef.current.find((item) => samePath(item.path, tab.path))
-          if (!current) return
+          if (!current || !canCheckExternalConflict(current, snapshot)) return
           const cleared = tabsRef.current.map((item) =>
             samePath(item.path, current.path) ? { ...item, orphaned: false } : item
           )
           tabsRef.current = cleared
           setTabs(cleared)
-          if (current.content === current.saved) {
-            const reloaded = cleared.map((item) =>
-              samePath(item.path, current.path)
-                ? {
-                    ...item,
-                    content: result.content,
-                    saved: result.content,
-                    eol: result.eol,
-                    mtime: result.mtime
-                  }
-                : item
-            )
-            tabsRef.current = reloaded
-            setTabs(reloaded)
-            setPreviewReload((value) => value + 1)
-            return
-          }
           if (Math.abs(result.mtime - current.mtime) <= 1) return
           clearSaveTimer(current.path)
           addConflict({ path: current.path, relative: current.relative, name: current.name })
@@ -956,20 +940,22 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     void api.fs
       .read(event.path)
       .then((result) => {
-        setTabs((previous) =>
-          previous.map((item) =>
-            samePath(item.path, tab.path)
-              ? {
-                  ...item,
-                  content: result.content,
-                  saved: result.content,
-                  eol: result.eol,
-                  mtime: result.mtime,
-                  orphaned: false
-                }
-              : item
-          )
+        const current = tabsRef.current.find((item) => samePath(item.path, tab.path))
+        if (!current || !canApplyExternalReload(current, snapshot)) return
+        const next = tabsRef.current.map((item) =>
+          samePath(item.path, tab.path)
+            ? {
+                ...item,
+                content: result.content,
+                saved: result.content,
+                eol: result.eol,
+                mtime: result.mtime,
+                orphaned: false
+              }
+            : item
         )
+        tabsRef.current = next
+        setTabs(next)
         setPreviewReload((value) => value + 1)
       })
       .catch(() => undefined)
@@ -1231,13 +1217,13 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     const node = await api.fs.rename({ path, newName })
     const remap = (value: string): string =>
       startsWithPath(value, path) ? `${node.path}${value.slice(path.length)}` : value
-    const oldRelative = relativePosixText(root, path)
-    const newRelative = relativePosixText(root, node.path)
+    const oldRelative = relativePosixText(root, path, caseSensitive)
+    const newRelative = relativePosixText(root, node.path, caseSensitive)
     const remapRelative = (relative: string): string => {
-      const lower = relative.toLowerCase()
-      const base = oldRelative.toLowerCase()
-      if (lower === base) return newRelative
-      if (lower.startsWith(`${base}/`)) {
+      const key = pathKey(relative)
+      const base = pathKey(oldRelative)
+      if (key === base) return newRelative
+      if (key.startsWith(`${base}/`)) {
         return `${newRelative}${relative.slice(oldRelative.length)}`
       }
       return relative
@@ -1249,7 +1235,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       return {
         ...tab,
         path: nextPath,
-        relative: relativePosixText(root, nextPath),
+        relative: relativePosixText(root, nextPath, caseSensitive),
         name: basenameText(nextPath)
       }
     })
@@ -1287,26 +1273,26 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     }
     await api.fs.remove(path)
     if (affected.length > 0) {
-      const deletedPaths = new Set(affected.map((tab) => tab.path.toLowerCase()))
+      const deletedPaths = new Set(affected.map((tab) => pathKey(tab.path)))
       const deletedRelative = new Set(affected.map((tab) => tab.relative))
       setConflicts((current) =>
-        current.filter((item) => !deletedPaths.has(item.path.toLowerCase()))
+        current.filter((item) => !deletedPaths.has(pathKey(item.path)))
       )
       const remaining = tabsRef.current.filter(
-        (tab) => !deletedPaths.has(tab.path.toLowerCase())
+        (tab) => !deletedPaths.has(pathKey(tab.path))
       )
       tabsRef.current = remaining
       setTabs(remaining)
       setActivePath((current) =>
-        current && deletedPaths.has(current.toLowerCase())
+        current && deletedPaths.has(pathKey(current))
           ? remaining[remaining.length - 1]?.path ?? null
           : current
       )
       setLastPreviewPath((current) =>
-        current && deletedPaths.has(current.toLowerCase()) ? null : current
+        current && deletedPaths.has(pathKey(current)) ? null : current
       )
       setGoto((current) =>
-        current && deletedPaths.has(current.path.toLowerCase()) ? null : current
+        current && deletedPaths.has(pathKey(current.path)) ? null : current
       )
       setPhpProblems((previous) => {
         const next = { ...previous }

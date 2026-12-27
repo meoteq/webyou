@@ -12,6 +12,7 @@ import type {
 } from '@shared/types'
 import { isInside, isInsideOrEqual, looksBinary, mimeForPath, resolveInside } from '@shared/paths'
 import { isValidEntryName } from '@shared/names'
+import { assertRealPathInside } from '../path-guard'
 
 // Only build/tooling folders are hidden. `data` is a common user folder name
 // (datasets, fixtures, JSON), so it must stay visible.
@@ -43,7 +44,7 @@ function validateName(name: string): string {
 
 async function pathExists(target: string): Promise<boolean> {
   try {
-    await fs.access(target)
+    await fs.lstat(target)
     return true
   } catch {
     return false
@@ -162,6 +163,7 @@ export class ProjectManager {
     const resolved = resolveInside(root, filePath)
     const stat = await fs.stat(resolved).catch(() => null)
     if (!stat?.isFile()) fail('NOT_A_FILE')
+    await assertRealPathInside(root, resolved)
     const mime = mimeForPath(resolved)
     if (stat.size > MAX_BINARY_SIZE) fail('FILE_TOO_LARGE')
 
@@ -218,6 +220,7 @@ export class ProjectManager {
     ) {
       fail('FILE_CHANGED')
     }
+    await assertRealPathInside(root, resolved)
     const normalized = content.replace(/\r\n/g, '\n')
     const output = eol === 'crlf' ? normalized.replace(/\n/g, '\r\n') : normalized
     const directory = path.dirname(resolved)
@@ -249,6 +252,7 @@ export class ProjectManager {
     const root = this.requireRoot()
     const safeName = validateName(name)
     const directory = resolveInside(root, parent, true)
+    await assertRealPathInside(root, directory, true)
     const target = path.join(directory, safeName)
     if (!isInside(root, target)) fail('PATH_OUTSIDE_PROJECT')
     if (await pathExists(target)) fail('ALREADY_EXISTS')
@@ -281,11 +285,19 @@ export class ProjectManager {
 
     const source = await fs.stat(resolved).catch(() => null)
     if (!source) fail('NOT_A_FILE')
+    await assertRealPathInside(root, resolved)
     if (target === resolved) return describe(resolved)
 
-    if (target.toLowerCase() === resolved.toLowerCase()) {
-      // Windows is case-insensitive, so the target "exists" already. Rename
-      // through a temporary name to change the letter case for real.
+    const existingTarget = await fs.lstat(target).catch(() => null)
+    if (existingTarget) {
+      if (target.toLowerCase() !== resolved.toLowerCase()) fail('ALREADY_EXISTS')
+      // On a case-insensitive filesystem `target` finds the source entry.
+      // Two entries matching the same name only differ by case on a
+      // case-sensitive filesystem, where overwriting one would lose data.
+      const matching = (await fs.readdir(directory)).filter(
+        (entry) => entry.toLowerCase() === safeName.toLowerCase()
+      )
+      if (matching.length !== 1) fail('ALREADY_EXISTS')
       const temporary = path.join(directory, `.webyou-rename-${process.pid}-${Date.now()}`)
       await fs.rename(resolved, temporary)
       try {
@@ -297,7 +309,6 @@ export class ProjectManager {
       return describe(target)
     }
 
-    if (await pathExists(target)) fail('ALREADY_EXISTS')
     await fs.rename(resolved, target)
     return describe(target)
   }
@@ -306,18 +317,22 @@ export class ProjectManager {
     const root = this.requireRoot()
     const resolved = resolveInside(root, filePath)
     if (path.resolve(resolved) === path.resolve(root)) fail('CANNOT_MODIFY_ROOT')
+    await assertRealPathInside(root, resolved)
     await shell.trashItem(resolved)
   }
 
   async copyIntoProject(source: string, targetDirectory: string): Promise<{ absolute: string; relative: string }> {
     const root = this.requireRoot()
     if (isInside(root, source)) {
+      const inside = path.resolve(source)
+      await assertRealPathInside(root, inside)
       return {
-        absolute: path.resolve(source),
-        relative: path.relative(root, path.resolve(source)).split(path.sep).join('/')
+        absolute: inside,
+        relative: path.relative(root, inside).split(path.sep).join('/')
       }
     }
     const directory = resolveInside(root, targetDirectory, true)
+    await assertRealPathInside(root, directory, true)
     const stat = await fs.stat(source)
     if (!stat.isFile()) fail('NOT_A_FILE')
     await fs.mkdir(directory, { recursive: true })
@@ -336,6 +351,7 @@ export class ProjectManager {
   async reveal(filePath: string): Promise<void> {
     const root = this.requireRoot()
     const resolved = resolveInside(root, filePath, true)
+    await assertRealPathInside(root, resolved, true)
     shell.showItemInFolder(resolved)
   }
 }

@@ -28,6 +28,7 @@ import { isInsideOrEqual } from '@shared/paths'
 import { defaultUpdaterState } from '@shared/updater'
 import { ProjectManager, createProjectFromTemplate } from '../project'
 import { PhpServer, findPhp, lintPhpFile, resetPhpCache } from '../php-server'
+import { assertRealPathInside } from '../path-guard'
 import { installPhpRuntime } from '../php-runtime'
 import {
   getRecentProjects,
@@ -364,6 +365,7 @@ export function registerIpc({
     if (path.extname(resolved).toLowerCase() !== '.php') {
       return { problems: [], phpAvailable: true }
     }
+    await assertRealPathInside(root, resolved)
     lastActiveFile = resolved
     return lintPhpFile(root, resolved)
   })

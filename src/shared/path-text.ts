@@ -25,15 +25,48 @@ export function extnameText(value: string): string {
 }
 
 /** Relative path using forward slashes. Project files always live under `root`. */
-export function relativePosixText(root: string, file: string): string {
+export function relativePosixText(
+  root: string,
+  file: string,
+  caseSensitive = false
+): string {
   const normalizedRoot = normalizeSlashes(root).replace(/\/+$/, '')
   const normalizedFile = normalizeSlashes(file)
-  if (normalizedFile.toLowerCase() === normalizedRoot.toLowerCase()) return ''
-  const prefix = `${normalizedRoot.toLowerCase()}/`
-  if (normalizedFile.toLowerCase().startsWith(prefix)) {
+  const candidate = caseSensitive ? normalizedFile : normalizedFile.toLowerCase()
+  const base = caseSensitive ? normalizedRoot : normalizedRoot.toLowerCase()
+  if (candidate === base) return ''
+  const prefix = `${base}/`
+  if (candidate.startsWith(prefix)) {
     return normalizedFile.slice(normalizedRoot.length + 1)
   }
   return normalizedFile
+}
+
+/** Linux paths are case-sensitive; Windows and macOS are compared case-insensitively. */
+export function isCaseSensitivePlatform(platform: string | undefined): boolean {
+  return platform === 'linux'
+}
+
+/** Stable comparison key for a native path on the given platform. */
+export function pathKey(value: string, caseSensitive: boolean): string {
+  return caseSensitive ? value : value.toLowerCase()
+}
+
+/** True when two paths name the same entry on the given platform. */
+export function samePath(a: string, b: string, caseSensitive: boolean): boolean {
+  return pathKey(a, caseSensitive) === pathKey(b, caseSensitive)
+}
+
+/** True when `candidate` is `base` or a descendant of `base`. */
+export function startsWithPath(candidate: string, base: string, caseSensitive: boolean): boolean {
+  const target = pathKey(candidate, caseSensitive)
+  const parent = pathKey(base, caseSensitive)
+  return target === parent || target.startsWith(`${parent}\\`) || target.startsWith(`${parent}/`)
+}
+
+/** LocalStorage key for the open tabs of a project folder. */
+export function tabsStorageKey(root: string, caseSensitive: boolean): string {
+  return `webyou.tabs:${pathKey(root, caseSensitive)}`
 }
 
 /** Convert a relative path into an encoded URL path. */

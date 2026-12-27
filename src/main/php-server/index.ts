@@ -10,6 +10,7 @@ import { phpServerEnv } from '@shared/php-env'
 import { parsePhpLint } from '@shared/php-errors'
 import type { LintResult } from '@shared/types'
 import { resolveDataDir } from '../settings'
+import { assertRealPathInside, isInsideRealRoot } from '../path-guard'
 
 interface PhpInstallation {
   executable: string
@@ -157,7 +158,7 @@ interface StaticServer {
   close: () => Promise<void>
 }
 
-function createStaticServer(root: string): Promise<{ server: StaticServer; port: number }> {
+export function createStaticServer(root: string): Promise<{ server: StaticServer; port: number }> {
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (request, response) => {
       try {
@@ -166,7 +167,7 @@ function createStaticServer(root: string): Promise<{ server: StaticServer; port:
         if (pathname.endsWith('/')) pathname += 'index.html'
         const resolved = resolveInside(root, `.${pathname}`, true)
         const stat = await fs.stat(resolved).catch(() => null)
-        if (!stat?.isFile()) {
+        if (!stat?.isFile() || !(await isInsideRealRoot(root, resolved))) {
           response.writeHead(404, {
             'Content-Type': 'text/html; charset=utf-8',
             'Cache-Control': 'no-store'
@@ -187,8 +188,7 @@ function createStaticServer(root: string): Promise<{ server: StaticServer; port:
         const data = await fs.readFile(resolved)
         response.writeHead(200, {
           'Content-Type': mimeForPath(resolved),
-          'Cache-Control': 'no-store',
-          'Access-Control-Allow-Origin': '*'
+          'Cache-Control': 'no-store'
         })
         response.end(data)
       } catch {
@@ -369,11 +369,12 @@ export async function lintPhpFile(
   projectRoot: string,
   filePath: string
 ): Promise<LintResult> {
+  const resolved = resolveInside(projectRoot, filePath)
+  await assertRealPathInside(projectRoot, resolved)
   if (lintInstallation === undefined) lintInstallation = await findPhp()
   if (!lintInstallation) {
     return { problems: [], phpAvailable: false, error: 'PHP_NOT_FOUND' }
   }
-  const resolved = resolveInside(projectRoot, filePath)
   return new Promise((resolve) => {
     execFile(
       lintInstallation!.executable,
