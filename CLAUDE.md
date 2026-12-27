@@ -375,10 +375,6 @@ Use placeholders such as `<project-root>` when documentation needs a path.
   open in a floating `role="listbox"` menu with `aria-activedescendant`,
   selected check mark, typeahead, and Escape handled before an enclosing
   dialog closes.
-- The editor floating toolbar (`CodeEditor`) appears above a non-empty
-  selection without stealing focus on pointer press, runs actions through
-  `ui.edit`, and hides on collapse, blur, scroll out of view, or Escape. It is
-  a `role="toolbar"` labelled with the existing text-menu strings.
 - `WavyProgress` is the indeterminate indicator for waits with unknown
   duration (boot, server start, PHP install); `Spinner` stays for compact
   inline loading. Reduced motion renders the full static wave/ring.
@@ -429,8 +425,8 @@ tag insertion and undo, panel resizing, device widths, language and theme,
 dynamic and custom accent colors, PHP execution and syntax errors, save-on-close,
 conflicts, external changes, renames, deep trees, window size and maximized
 state persistence, tab scrolling and keyboard navigation, connected button
-groups, the editor floating toolbar, title-bar behavior, context menus, and
-updater toggles, availability chip, download/staging dialog, and error states.
+groups, title-bar behavior, context menus, and updater toggles, availability
+chip, download/staging dialog, and error states.
 
 E2E specifics:
 

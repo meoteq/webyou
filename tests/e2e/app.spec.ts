@@ -687,83 +687,6 @@ test('uses a Material listbox select in tag forms', async () => {
   }
 })
 
-test('shows a floating toolbar above selected editor text', async () => {
-  const session = await launch()
-  const { page } = session
-  try {
-    await createProject(session, 'Blank page', 'e2e-floating-toolbar')
-    const editor = page.locator('.cm-content')
-    await editor.click()
-    await page.keyboard.press('Control+A')
-    await page.keyboard.insertText('FLOAT-MARKER')
-    await page.keyboard.press('Control+A')
-
-    const toolbar = page.getByRole('toolbar', { name: 'Text actions' })
-    await expect(toolbar).toBeVisible()
-    await expect(toolbar.getByRole('button')).toHaveCount(3)
-
-    await toolbar.getByRole('button', { name: 'Copy', exact: true }).click()
-    expect(await session.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
-      'FLOAT-MARKER'
-    )
-    await expect(toolbar).toHaveCount(0)
-    await expect(editor).toBeFocused()
-
-    await page.keyboard.press('Control+A')
-    await expect(toolbar).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(toolbar).toHaveCount(0)
-
-    await page.keyboard.press('Control+A')
-    await expect(toolbar).toBeVisible()
-    await page.keyboard.press('ArrowRight')
-    await expect(toolbar).toHaveCount(0)
-  } finally {
-    await close(session)
-  }
-})
-
-test('keeps the floating toolbar in view after Select all on a long document', async () => {
-  const session = await launch()
-  const { page } = session
-  try {
-    await createProject(session, 'Blank page', 'e2e-toolbar-select-all')
-    const editor = page.locator('.cm-content')
-    await editor.click()
-    await page.keyboard.press('Control+Home')
-    await page.keyboard.press('Shift+End')
-
-    const toolbar = page.getByRole('toolbar', { name: 'Text actions' })
-    await expect(toolbar).toBeVisible()
-    await toolbar.getByRole('button', { name: 'Select all', exact: true }).click()
-    await expect(toolbar).toBeVisible()
-
-    const geometry = await page.evaluate(() => {
-      const toolbarElement = document.querySelector('.md-floating-toolbar')
-      const editorElement = document.querySelector('.code-editor')
-      if (!toolbarElement || !editorElement) return null
-      const toolbarRect = toolbarElement.getBoundingClientRect()
-      const editorRect = editorElement.getBoundingClientRect()
-      return {
-        top: toolbarRect.top,
-        bottom: toolbarRect.bottom,
-        editorTop: editorRect.top,
-        editorBottom: editorRect.bottom,
-        windowHeight: window.innerHeight,
-        selections: document.querySelectorAll('.cm-selectionBackground').length
-      }
-    })
-    expect(geometry).not.toBeNull()
-    expect(geometry!.selections).toBeGreaterThan(1)
-    expect(geometry!.top).toBeGreaterThanOrEqual(geometry!.editorTop - 1)
-    expect(geometry!.bottom).toBeLessThanOrEqual(
-      Math.min(geometry!.editorBottom, geometry!.windowHeight) + 1
-    )
-  } finally {
-    await close(session)
-  }
-})
-
 test('keeps the slider tooltip and state layer unscaled while dragging', async () => {
   const session = await launch()
   const { page } = session
@@ -1692,15 +1615,24 @@ test('changes and remembers the application scale', async () => {
     await expect(scaleSlider).toHaveValue('100')
     await expect.poll(zoomFactor).toBeCloseTo(1, 2)
 
-    await dialog.getByRole('button', { name: 'Increase app scale' }).click()
+    const increase = dialog.getByRole('button', { name: 'Increase app scale' })
+    await increase.click()
     await expect(scaleSlider).toHaveValue('105')
-    await expect.poll(zoomFactor).toBeCloseTo(1.05, 2)
-    await expect.poll(settings).toMatchObject({ appScale: 105 })
+    await page.waitForTimeout(200)
+    expect(await zoomFactor()).toBeCloseTo(1, 2)
+    await increase.click()
+    await expect(scaleSlider).toHaveValue('110')
+    await page.waitForTimeout(200)
+    expect(await zoomFactor()).toBeCloseTo(1, 2)
+    await expect.poll(zoomFactor).toBeCloseTo(1.1, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 110 })
 
     await dialog.getByRole('button', { name: 'Decrease app scale' }).click()
-    await expect(scaleSlider).toHaveValue('100')
-    await expect.poll(zoomFactor).toBeCloseTo(1, 2)
-    await expect.poll(settings).toMatchObject({ appScale: 100 })
+    await expect(scaleSlider).toHaveValue('105')
+    await page.waitForTimeout(200)
+    expect(await zoomFactor()).toBeCloseTo(1.1, 2)
+    await expect.poll(zoomFactor).toBeCloseTo(1.05, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 105 })
 
     const innerBefore = await page.evaluate(() => window.innerWidth)
     await scaleSlider.evaluate((element) => {
@@ -1708,9 +1640,14 @@ test('changes and remembers the application scale', async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setter?.call(input, '125')
       input.dispatchEvent(new Event('input', { bubbles: true }))
-      input.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await expect(scaleSlider).toHaveValue('125')
+    await page.waitForTimeout(250)
+    expect(await zoomFactor()).toBeCloseTo(1.05, 2)
+    await expect.poll(settings).toMatchObject({ appScale: 105 })
+    await scaleSlider.evaluate((element) => {
+      element.dispatchEvent(new Event('change', { bubbles: true }))
+    })
     await expect.poll(zoomFactor).toBeCloseTo(1.25, 2)
     await expect.poll(settings).toMatchObject({ appScale: 125 })
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(innerBefore)

@@ -1,4 +1,10 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode
+} from 'react'
 
 interface SliderProps {
   min: number
@@ -6,6 +12,8 @@ interface SliderProps {
   step?: number
   value: number
   onChange: (value: number) => void
+  /** Fires once the value is committed (for example, when a drag ends). */
+  onCommit?: (value: number) => void
   label: string
   valueText?: string
   className?: string
@@ -24,13 +32,28 @@ export function Slider({
   step = 1,
   value,
   onChange,
+  onCommit,
   label,
   valueText,
   className
 }: SliderProps): ReactNode {
   const spaceHeld = useRef(false)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
   const fraction = max === min ? 0 : Math.min(1, Math.max(0, (value - min) / (max - min)))
   const style = { '--md-slider-fraction': fraction } as CSSProperties
+
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    const handleChange = (): void => {
+      const next = Number(input.value)
+      if (Number.isFinite(next)) onCommitRef.current?.(Math.min(max, Math.max(min, next)))
+    }
+    input.addEventListener('change', handleChange)
+    return () => input.removeEventListener('change', handleChange)
+  }, [max, min])
 
   const commit = (next: number): void => {
     onChange(Math.min(max, Math.max(min, next)))
@@ -52,12 +75,15 @@ export function Slider({
     if (direction === 0) return
     event.preventDefault()
     const largeStep = Math.max(step, Math.round((max - min) / 10 / step) * step)
-    commit(value + direction * largeStep)
+    const next = Math.min(max, Math.max(min, value + direction * largeStep))
+    commit(next)
+    onCommitRef.current?.(next)
   }
 
   return (
     <div className={`md-slider${className ? ` ${className}` : ''}`} style={style}>
       <input
+        ref={inputRef}
         type="range"
         className="md-slider__input"
         min={min}

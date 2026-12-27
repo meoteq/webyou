@@ -2162,28 +2162,6 @@ button:disabled {
     var(--md-sys-motion-easing-linear) infinite;
 }
 
-/* Floating toolbar — M3 Expressive contextual action surface above a text
-   selection in the editor. It stays out of the focus/selection path: pointer
-   presses never move focus away from CodeMirror. */
-.md-floating-toolbar {
-  position: fixed;
-  z-index: 900;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  padding: var(--webyou-space-2);
-  border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-surface-container-high);
-  box-shadow: var(--md-sys-elevation-2);
-  transform: translateX(-50%);
-  animation: fade-in var(--webyou-motion-effects-fast-duration)
-    var(--webyou-motion-effects-fast-easing) both;
-}
-
-.md-floating-toolbar__button {
-  color: var(--md-sys-color-on-surface-variant);
-}
-
 /* Indeterminate wavy linear progress — M3 Expressive wave that travels along
    a normalized path. The 60/40 dash repeats over pathLength 100, and one
    animation cycle shifts the pattern by exactly one period. */
@@ -4191,11 +4169,6 @@ body.is-resizing * {
   padding: var(--webyou-space-5);
   border-radius: var(--md-sys-shape-sm);
   background-color: var(--md-sys-color-surface-container);
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 18px 18px;
   overflow: auto;
 }
 
@@ -5669,7 +5642,6 @@ body.is-resizing * {
     stroke-dasharray: none;
   }
 
-  .md-floating-toolbar,
   .md-dialog-scrim,
   .md-dialog,
   .md-menu,

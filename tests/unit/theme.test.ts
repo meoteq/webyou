@@ -410,7 +410,6 @@ describe('tooltip presentation', () => {
     expect(css).toContain('.md-tooltip')
     expect(buttonTsx).toContain('<Tooltip content={label} side={tooltipSide}>')
     expect(buttonTsx).not.toContain('data-tooltip')
-    expect(codeEditorTsx).toContain('<Tooltip key={action.id} content={label} side="top">')
     expect(segmentedTsx).toContain('<Tooltip key={option.id} content={option.label} side="bottom">')
     expect(editorPaneTsx).toContain('<Tooltip content={tab.relative} side="bottom">')
     expect(editorPaneTsx).not.toContain('title={tab.relative}')

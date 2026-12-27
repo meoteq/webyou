@@ -3,12 +3,9 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode
 } from 'react'
-import { createPortal } from 'react-dom'
-import { useTranslation } from 'react-i18next'
 import { Compartment, EditorState, StateField } from '@codemirror/state'
 import {
   EditorView,
@@ -51,24 +48,11 @@ import { php } from '@codemirror/lang-php'
 import { json } from '@codemirror/lang-json'
 import { tags as t } from '@lezer/highlight'
 import type { Extension } from '@codemirror/state'
-import type { Problem, Settings, TextEditAction, ThemePreference } from '@shared/types'
+import type { Problem, Settings, ThemePreference } from '@shared/types'
 import { extnameText } from '@shared/path-text'
 import { insertTag as insertTagAt, insertMarkup as insertMarkupAt } from '@shared/tag-insert'
 import type { EditorHandle } from './editor-handle'
 import type { GotoTarget, OpenTab } from '../state/AppContext'
-import { Icon, type IconName } from '../components/Icon'
-import { Tooltip } from '../components/Tooltip'
-
-const FLOATING_ACTIONS: ReadonlyArray<{ id: TextEditAction; icon: IconName }> = [
-  { id: 'cut', icon: 'cut' },
-  { id: 'copy', icon: 'copy' },
-  { id: 'selectAll', icon: 'selectAll' }
-]
-
-// Matches .md-floating-toolbar: 32px dense buttons + 4px top/bottom padding.
-const TOOLBAR_HEIGHT = 40
-const TOOLBAR_GAP = 8
-const VIEWPORT_MARGIN = 8
 
 // Syntax emphasis is fixed code highlighting rather than a UI type role.
 const highlightStyle = HighlightStyle.define([
@@ -324,7 +308,6 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
   { tab, settings, diagnostics, goto, onChange, onSave, onCursor },
   ref
 ): ReactNode {
-  const { t } = useTranslation()
   const hostRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<EditorView | null>(null)
   const wrapCompartment = useRef(new Compartment()).current
@@ -333,78 +316,10 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
   const onSaveRef = useRef(onSave)
   const onCursorRef = useRef(onCursor)
   const diagnosticsRef = useRef(diagnostics)
-  const [toolbar, setToolbar] = useState<{ left: number; top: number } | null>(null)
-  const syncToolbarRef = useRef<(view: EditorView) => void>(() => undefined)
   onChangeRef.current = onChange
   onSaveRef.current = onSave
   onCursorRef.current = onCursor
   diagnosticsRef.current = diagnostics
-
-  syncToolbarRef.current = (view: EditorView): void => {
-    if (!view.hasFocus) {
-      setToolbar(null)
-      return
-    }
-    const selection = view.state.selection.main
-    if (selection.empty) {
-      setToolbar(null)
-      return
-    }
-    try {
-      const start = view.coordsAtPos(selection.from)
-      const end = view.coordsAtPos(selection.to)
-      if (!start || !end) {
-        setToolbar(null)
-        return
-      }
-      const left = Math.min(start.left, end.left)
-      const right = Math.max(start.right, end.right)
-      const top = Math.min(start.top, end.top)
-      const bottom = Math.max(start.bottom, end.bottom)
-      const hostRect = hostRef.current?.getBoundingClientRect()
-      const editorTop = Math.max(VIEWPORT_MARGIN, (hostRect?.top ?? 0) + 4)
-      const editorBottom = Math.min(
-        window.innerHeight - VIEWPORT_MARGIN,
-        hostRect ? hostRect.bottom - 4 : window.innerHeight - VIEWPORT_MARGIN
-      )
-      const visibleTop = Math.max(top, editorTop)
-      const visibleBottom = Math.min(bottom, editorBottom)
-      if (visibleBottom < editorTop || visibleTop > editorBottom || editorBottom <= editorTop) {
-        setToolbar(null)
-        return
-      }
-      const center = (left + right) / 2
-      const clampedLeft = Math.max(60, Math.min(window.innerWidth - 60, center))
-      const aboveTop = visibleTop - TOOLBAR_HEIGHT - TOOLBAR_GAP
-      let toolbarTop: number
-      if (aboveTop >= editorTop) {
-        toolbarTop = aboveTop
-      } else {
-        const belowTop = visibleBottom + TOOLBAR_GAP
-        if (belowTop + TOOLBAR_HEIGHT <= editorBottom) {
-          toolbarTop = belowTop
-        } else {
-          // The selection fills the visible editor (Select all): keep the
-          // toolbar in view near the top of the selection instead of anchoring
-          // it to the off-screen end of the document.
-          toolbarTop = Math.max(
-            editorTop,
-            Math.min(visibleTop + TOOLBAR_GAP, editorBottom - TOOLBAR_HEIGHT)
-          )
-        }
-      }
-      setToolbar({ left: clampedLeft, top: toolbarTop })
-    } catch {
-      setToolbar(null)
-    }
-  }
-
-  const runFloatingAction = (action: TextEditAction): void => {
-    const view = viewRef.current
-    view?.focus()
-    setToolbar(null)
-    void window.webyou.ui.edit(action).catch(() => undefined)
-  }
 
   const applyDiagnostics = (view: EditorView, list: Problem[]): void => {
     const doc = view.state.doc
@@ -480,13 +395,6 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
           line: line.number,
           column: head - line.from + 1
         })
-        syncToolbarRef.current(update.view)
-      }
-    }),
-    EditorView.domEventHandlers({
-      keydown: (event) => {
-        if (event.key === 'Escape') setToolbar(null)
-        return false
       }
     })
   ]
@@ -551,7 +459,6 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
-    setToolbar(null)
     const view = new EditorView({
       parent: host,
       state: EditorState.create({
@@ -564,34 +471,9 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
     const line = view.state.doc.lineAt(head)
     onCursorRef.current({ line: line.number, column: head - line.from + 1 })
 
-    let blurTimer: number | null = null
-    const onFocusIn = (): void => syncToolbarRef.current(view)
-    const onFocusOut = (): void => {
-      if (blurTimer !== null) window.clearTimeout(blurTimer)
-      blurTimer = window.setTimeout(() => {
-        blurTimer = null
-        const active = document.activeElement
-        const inToolbar =
-          active instanceof Element && active.closest('.md-floating-toolbar') !== null
-        if (!view.hasFocus && !inToolbar) setToolbar(null)
-      }, 0)
-    }
-    const onScroll = (): void => syncToolbarRef.current(view)
-    const onResize = (): void => syncToolbarRef.current(view)
-    view.dom.addEventListener('focusin', onFocusIn)
-    view.dom.addEventListener('focusout', onFocusOut)
-    view.scrollDOM.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onResize)
-
     return () => {
-      if (blurTimer !== null) window.clearTimeout(blurTimer)
-      view.dom.removeEventListener('focusin', onFocusIn)
-      view.dom.removeEventListener('focusout', onFocusOut)
-      view.scrollDOM.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onResize)
       view.destroy()
       viewRef.current = null
-      setToolbar(null)
     }
     // The view is rebuilt per file; content updates are handled by the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -610,7 +492,6 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
     const scroller = view.scrollDOM
     const scrollTop = scroller.scrollTop
     const scrollLeft = scroller.scrollLeft
-    setToolbar(null)
     view.setState(
       EditorState.create({
         doc: tab.content,
@@ -674,42 +555,5 @@ export const CodeEditor = forwardRef<EditorHandle, CodeEditorProps>(function Cod
     '--editor-font-size': `${settings.fontSize}px`
   } as CSSProperties
 
-  return (
-    <>
-      <div ref={hostRef} className="code-editor" style={style} />
-      {toolbar
-        ? createPortal(
-            <div
-              className="md-floating-toolbar"
-              role="toolbar"
-              aria-label={t('textMenu.label')}
-              style={{ left: `${toolbar.left}px`, top: `${toolbar.top}px` }}
-              onMouseDown={(event) => event.preventDefault()}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                  setToolbar(null)
-                }
-              }}
-            >
-              {FLOATING_ACTIONS.map((action) => {
-                const label = t(`textMenu.${action.id}`)
-                return (
-                  <Tooltip key={action.id} content={label} side="top">
-                    <button
-                      type="button"
-                      className="md-icon-button md-icon-button--dense md-floating-toolbar__button"
-                      aria-label={label}
-                      onClick={() => runFloatingAction(action.id)}
-                    >
-                      <Icon name={action.icon} size={20} />
-                    </button>
-                  </Tooltip>
-                )
-              })}
-            </div>,
-            document.body
-          )
-        : null}
-    </>
-  )
+  return <div ref={hostRef} className="code-editor" style={style} />
 })

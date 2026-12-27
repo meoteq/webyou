@@ -36,6 +36,9 @@ const LANGUAGES: readonly SegmentedOption<'ru' | 'en'>[] = [
   { id: 'en', label: 'English' }
 ]
 
+/** Coalesce repeated +/- clicks before resizing the whole interface. */
+const SCALE_COMMIT_DELAY = 300
+
 export function SettingsDialog(): ReactNode {
   const { t } = useTranslation()
   const {
@@ -115,13 +118,33 @@ export function SettingsDialog(): ReactNode {
     }
   }, [])
 
+  const clearScaleTimer = (): void => {
+    if (scaleTimer.current !== null) {
+      window.clearTimeout(scaleTimer.current)
+      scaleTimer.current = null
+    }
+  }
+
+  const previewScale = (value: number): void => {
+    clearScaleTimer()
+    setScale(clampAppScale(value))
+  }
+
+  const applyScale = (value: number): void => {
+    const next = clampAppScale(value)
+    clearScaleTimer()
+    setScale(next)
+    void updateSettings({ appScale: next })
+  }
+
   const commitScale = (value: number): void => {
     const next = clampAppScale(value)
+    clearScaleTimer()
     setScale(next)
-    if (scaleTimer.current !== null) window.clearTimeout(scaleTimer.current)
     scaleTimer.current = window.setTimeout(() => {
+      scaleTimer.current = null
       void updateSettings({ appScale: next })
-    }, 160)
+    }, SCALE_COMMIT_DELAY)
   }
 
   const commitFontSize = (value: number): void => {
@@ -295,7 +318,8 @@ export function SettingsDialog(): ReactNode {
                 value={scale}
                 label={t('settings.appScale')}
                 valueText={t('settings.scaleValue', { value: scale })}
-                onChange={commitScale}
+                onChange={previewScale}
+                onCommit={applyScale}
               />
               <span className="range-row__value">
                 {t('settings.scaleValue', { value: scale })}
