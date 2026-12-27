@@ -386,7 +386,11 @@ export async function lintPhpFile(
           resolve({ problems: [], phpAvailable: true, error: error.message })
           return
         }
-        const problems = parsePhpLint(output, projectRoot, resolved)
+        const problems = parsePhpLint(
+          output,
+          projectRoot,
+          path.relative(projectRoot, resolved)
+        )
         resolve({ problems, phpAvailable: true })
       }
     )

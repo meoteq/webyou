@@ -136,7 +136,11 @@ export function registerIpc({
       broadcast(IPC.serverLog, event)
       const root = project.rootPath
       if (!root || !lastActiveFile) return
-      const problems = parsePhpRuntimeOutput(event.line, root, lastActiveFile)
+      const problems = parsePhpRuntimeOutput(
+        event.line,
+        root,
+        path.relative(root, lastActiveFile)
+      )
       if (problems.length > 0) broadcast(IPC.serverProblems, problems)
     }
   )

@@ -235,6 +235,11 @@ async function fileExists(target: string): Promise<boolean> {
 
 async function setReadOnly(target: string, readOnly: boolean): Promise<void> {
   await fs.chmod(target, readOnly ? 0o444 : 0o666)
+  // On POSIX, renaming over a read-only file still succeeds when the directory
+  // is writable, so lock the directory to exercise the save-failure path too.
+  if (process.platform !== 'win32') {
+    await fs.chmod(path.dirname(target), readOnly ? 0o555 : 0o755)
+  }
 }
 
 async function setWindowSize(
@@ -2238,6 +2243,45 @@ test('queues two external conflicts instead of replacing one', async () => {
     } else {
       expect(secondContent).toContain('rgb(1, 2, 3)')
     }
+  } finally {
+    await close(session)
+  }
+})
+
+test('updates HTML diagnostics after an external reload', async () => {
+  const session = await launch()
+  const { page, projectsDir } = session
+  const file = path.join(projectsDir, 'e2e-external-lint', 'index.html')
+  try {
+    await createProject(session, 'Blank page', 'e2e-external-lint')
+    await expect(page.locator('.cm-content')).toContainText('Hi! I am learning')
+    const panel = page.locator('.problems-panel')
+    const toggle = panel.locator('.problems-panel__toggle')
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+    await expect(panel.locator('.problems-panel__calm')).toBeVisible()
+
+    await page.waitForTimeout(1000)
+    await fs.writeFile(file, '<html><body><div>BROKEN-MARKER</body></html>', 'utf8')
+    await expect(page.locator('.cm-content')).toContainText('BROKEN-MARKER', {
+      timeout: 20_000
+    })
+    await expect(panel.locator('.count-pill--error')).toContainText('2 errors', {
+      timeout: 20_000
+    })
+    await expect(panel.locator('.problem-row__place').first()).toContainText('index.html')
+
+    // Let the watcher throttle window from the first external edit settle.
+    await page.waitForTimeout(500)
+    await fs.writeFile(
+      file,
+      '<!doctype html>\n<html><body><p>FIXED-MARKER</p></body></html>',
+      'utf8'
+    )
+    await expect(page.locator('.cm-content')).toContainText('FIXED-MARKER', {
+      timeout: 20_000
+    })
+    await expect(panel.locator('.problem-row')).toHaveCount(0, { timeout: 20_000 })
+    await expect(panel.locator('.problems-panel__calm')).toBeVisible()
   } finally {
     await close(session)
   }

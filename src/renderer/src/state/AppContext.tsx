@@ -57,6 +57,7 @@ import i18n, { applyLanguage } from '../i18n'
 import { getApi } from '../lib/api'
 import type { EditorHandle } from '../editor/editor-handle'
 import { canApplyExternalReload, canCheckExternalConflict } from './external-reload'
+import { LintTracker, runLatestLint } from './lint-tracker'
 
 export interface OpenTab {
   path: string
@@ -374,6 +375,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const lastWrite = useRef(new Map<string, number>())
   const failedSaves = useRef(new Set<string>())
   const saveErrors = useRef(new Map<string, string>())
+  const lintTracker = useRef(new LintTracker())
   const conflictsRef = useRef<FileConflict[]>(conflicts)
   const treeTimer = useRef<number | null>(null)
   const refreshTreeRef = useRef<() => Promise<void>>(async () => undefined)
@@ -423,6 +425,10 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     }
   }
 
+  const invalidateLints = (path: string): void => {
+    lintTracker.current.invalidate(pathKey(path))
+  }
+
   const hasConflict = (path: string): boolean =>
     conflictsRef.current.some((item) => samePath(item.path, path))
 
@@ -448,27 +454,42 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const runLints = async (tab: OpenTab, content: string): Promise<void> => {
     const root = projectRef.current?.root
     if (!root) return
+    const key = pathKey(tab.path)
+    const stillCurrent = (): boolean => {
+      const current = tabsRef.current.find((item) => samePath(item.path, tab.path))
+      return Boolean(current && current.relative === tab.relative)
+    }
     const extension = extnameText(tab.name)
-    try {
-      if (extension === '.php') {
-        const result = await api.lint.php(tab.path)
-        setPhpProblems((previous) => {
-          const next = { ...previous }
-          if (result.problems.length > 0) next[tab.relative] = result.problems
-          else delete next[tab.relative]
-          return next
-        })
-      } else if (extension === '.html' || extension === '.htm') {
-        const found = await api.lint.html({ path: tab.path, content })
-        setHtmlProblems((previous) => {
-          const next = { ...previous }
-          if (found.length > 0) next[tab.relative] = found
-          else delete next[tab.relative]
-          return next
-        })
-      }
-    } catch {
-      // Linting is best-effort; editing and saving must keep working.
+    if (extension === '.php') {
+      await runLatestLint(
+        lintTracker.current,
+        key,
+        () => api.lint.php(tab.path),
+        stillCurrent,
+        (result) => {
+          setPhpProblems((previous) => {
+            const next = { ...previous }
+            if (result.problems.length > 0) next[tab.relative] = result.problems
+            else delete next[tab.relative]
+            return next
+          })
+        }
+      )
+    } else if (extension === '.html' || extension === '.htm') {
+      await runLatestLint(
+        lintTracker.current,
+        key,
+        () => api.lint.html({ path: tab.path, content }),
+        stillCurrent,
+        (found) => {
+          setHtmlProblems((previous) => {
+            const next = { ...previous }
+            if (found.length > 0) next[tab.relative] = found
+            else delete next[tab.relative]
+            return next
+          })
+        }
+      )
     }
   }
 
@@ -644,6 +665,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     saveTimers.current.clear()
     failedSaves.current.clear()
     saveErrors.current.clear()
+    lintTracker.current.clear()
     setConflicts([])
     setSaveFailure(null)
     if (treeTimer.current !== null) window.clearTimeout(treeTimer.current)
@@ -873,6 +895,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
         clearSaveTimer(deletedTab.path)
         failedSaves.current.delete(deletedTab.path)
         saveErrors.current.delete(deletedTab.path)
+        invalidateLints(deletedTab.path)
         removeConflict(deletedTab.path)
         setPhpProblems((previous) => {
           if (!(deletedTab.relative in previous)) return previous
@@ -923,7 +946,14 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
         .read(event.path)
         .then((result) => {
           const current = tabsRef.current.find((item) => samePath(item.path, tab.path))
-          if (!current || !canCheckExternalConflict(current, snapshot)) return
+          if (!current) return
+          if (!canCheckExternalConflict(current, snapshot)) {
+            // The tab became clean while the read was in flight (for example,
+            // autosave finished or the user undid edits). Refresh its lint
+            // results for the text that is actually in the buffer now.
+            if (current.content === current.saved) void runLints(current, current.content)
+            return
+          }
           const cleared = tabsRef.current.map((item) =>
             samePath(item.path, current.path) ? { ...item, orphaned: false } : item
           )
@@ -942,21 +972,21 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       .then((result) => {
         const current = tabsRef.current.find((item) => samePath(item.path, tab.path))
         if (!current || !canApplyExternalReload(current, snapshot)) return
+        const updated: OpenTab = {
+          ...current,
+          content: result.content,
+          saved: result.content,
+          eol: result.eol,
+          mtime: result.mtime,
+          orphaned: false
+        }
         const next = tabsRef.current.map((item) =>
-          samePath(item.path, tab.path)
-            ? {
-                ...item,
-                content: result.content,
-                saved: result.content,
-                eol: result.eol,
-                mtime: result.mtime,
-                orphaned: false
-              }
-            : item
+          samePath(item.path, tab.path) ? updated : item
         )
         tabsRef.current = next
         setTabs(next)
         setPreviewReload((value) => value + 1)
+        void runLints(updated, result.content)
       })
       .catch(() => undefined)
   }
@@ -995,6 +1025,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     clearSaveTimer(path)
     failedSaves.current.delete(path)
     saveErrors.current.delete(path)
+    invalidateLints(path)
     removeConflict(path)
     const remaining = tabsRef.current.filter((item) => !samePath(item.path, path))
     tabsRef.current = remaining
@@ -1205,7 +1236,10 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     }
 
     const affected = tabsRef.current.filter((tab) => startsWithPath(tab.path, path))
-    for (const tab of affected) clearSaveTimer(tab.path)
+    for (const tab of affected) {
+      clearSaveTimer(tab.path)
+      invalidateLints(tab.path)
+    }
     const dirty = affected.filter((tab) => !tab.binary && tab.content !== tab.saved)
     const saved = await Promise.all(dirty.map((tab) => queueSave(tab.path)))
     if (saved.some((ok) => !ok)) {
@@ -1215,6 +1249,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     }
 
     const node = await api.fs.rename({ path, newName })
+    for (const tab of affected) invalidateLints(tab.path)
     const remap = (value: string): string =>
       startsWithPath(value, path) ? `${node.path}${value.slice(path.length)}` : value
     const oldRelative = relativePosixText(root, path, caseSensitive)
@@ -1270,6 +1305,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       clearSaveTimer(tab.path)
       failedSaves.current.delete(tab.path)
       saveErrors.current.delete(tab.path)
+      invalidateLints(tab.path)
     }
     await api.fs.remove(path)
     if (affected.length > 0) {

@@ -229,19 +229,26 @@ export class ProjectManager {
       await fs.writeFile(temporary, output, 'utf8')
       // Deleting the file while the save is in flight must win: never let the
       // final rename recreate a path the person just removed (unless this save
-      // is explicitly restoring an orphaned buffer).
-      if (!createMissing) {
-        const stillThere = await fs.stat(resolved).catch(() => null)
-        if (!stillThere?.isFile()) fail('NOT_A_FILE')
+      // is explicitly restoring an orphaned buffer). Re-check the mtime here
+      // too, so an external edit before the rename becomes a conflict instead
+      // of being overwritten.
+      const stillThere = await fs.stat(resolved).catch(() => null)
+      if (!stillThere?.isFile()) {
+        if (!createMissing) fail('NOT_A_FILE')
+      } else {
+        const expected =
+          typeof expectedMtime === 'number'
+            ? expectedMtime
+            : before?.isFile()
+              ? before.mtimeMs
+              : undefined
+        if (typeof expected !== 'number' || Math.abs(stillThere.mtimeMs - expected) > 1) {
+          fail('FILE_CHANGED')
+        }
       }
-      try {
-        await fs.rename(temporary, resolved)
-      } catch {
-        await fs.copyFile(temporary, resolved)
-      }
+      await fs.rename(temporary, resolved)
     } finally {
-      // A read-only target makes both rename and copyFile fail; without this
-      // the temporary file was left behind and later showed up in the tree.
+      // A failed rename or conflict must not leave the temporary file behind.
       await fs.unlink(temporary).catch(() => undefined)
     }
     const after = await fs.stat(resolved).catch(() => null)

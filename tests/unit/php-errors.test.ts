@@ -90,6 +90,30 @@ describe('parsePhpLint', () => {
 
     expect(problem.file).toBe('pages/form.php')
   })
+
+  it('normalizes an absolute fallback inside the project to a relative path', () => {
+    const output = `PHP Parse error:  bad in ${path.resolve('elsewhere', 'other.php')} on line 1`
+    const [problem] = parsePhpLint(output, root, file)
+
+    expect(problem.file).toBe('index.php')
+    expect(path.isAbsolute(problem.file)).toBe(false)
+  })
+
+  it('keeps a relative fallback relative', () => {
+    const output = 'PHP Parse error:  bad'
+    const [problem] = parsePhpLint(output, root, path.join('pages', 'form.php'))
+
+    expect(problem.file).toBe('pages/form.php')
+  })
+
+  it('never returns an absolute path for a fallback outside the project', () => {
+    const outside = path.resolve('elsewhere', 'outside.php')
+    const output = `PHP Parse error:  bad in ${outside} on line 1`
+    const [problem] = parsePhpLint(output, root, outside)
+
+    expect(problem.file).toBe('outside.php')
+    expect(path.isAbsolute(problem.file)).toBe(false)
+  })
 })
 
 describe('parsePhpRuntimeOutput', () => {
@@ -113,5 +137,20 @@ describe('parsePhpRuntimeOutput', () => {
     ].join('\n')
 
     expect(parsePhpRuntimeOutput(output, root, 'index.php')).toEqual([])
+  })
+
+  it('normalizes absolute and relative fallback paths without leaking absolute paths', () => {
+    const outside = path.resolve('elsewhere', 'outside.php')
+    const output = `PHP Warning:  Oops in ${outside} on line 2`
+
+    const [fromAbsolute] = parsePhpRuntimeOutput(output, root, file)
+    expect(fromAbsolute.file).toBe('index.php')
+
+    const [fromRelative] = parsePhpRuntimeOutput(output, root, 'pages/form.php')
+    expect(fromRelative.file).toBe('pages/form.php')
+
+    const [fromOutside] = parsePhpRuntimeOutput(output, root, outside)
+    expect(fromOutside.file).toBe('outside.php')
+    expect(path.isAbsolute(fromOutside.file)).toBe(false)
   })
 })
