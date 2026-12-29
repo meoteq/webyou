@@ -27,7 +27,7 @@ WebYou lets you write HTML, CSS, JavaScript, and PHP and see the page update as 
 
 The interface comes in English and Russian and follows Material 3 Expressive: calm surfaces, dynamic Material You color, soft shapes, and restrained motion. By default the accent follows the system color; Settings also offers presets and a custom color picker.
 
-[Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Development](#development) · [License](#license) · [По-русски](#кратко-по-русски)
+[Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Development](#development) · [License](#license)
 
 ## Screenshots
 
@@ -224,36 +224,3 @@ WebYou is distributed in the hope that it will be useful, but WITHOUT ANY WARRAN
 Copyright (C) 2026 WebYou. The corresponding source is this repository.
 
 The bundled PHP is a separate program under the PHP License 3.01 (`resources/licenses/php-license.txt`). WebYou runs it as a subprocess, so it is not covered by WebYou's GPL. The Linux archive uses a fully static build that also links third-party libraries, and their notices are collected in `resources/licenses/static-php-licenses.txt`. Third-party notices for the application itself are generated into `resources/licenses/THIRD-PARTY-NOTICES.txt`. The Windows archive also includes Microsoft's Visual C++ Redistributable and three runtime DLLs, which are redistributed under Microsoft's Visual Studio license terms and are not covered by WebYou's GPL.
-
-## Кратко по-русски
-
-WebYou: переносимая среда для первых шагов в веб-разработке. Установка не нужна: распакуйте `WebYou-1.5.0-win-x64.zip` в любую папку и запустите `WebYou.exe`.
-
-Слева код с подсветкой и автосохранением, справа живой предпросмотр. Внутри уже есть PHP 8.4 и три шаблона: пустая страница, сайт-визитка и форма обратной связи. Интерфейс переключается между русским и английским, а тема бывает светлой, тёмной или системной.
-
-WebYou проверяет обновления на GitHub Releases при запуске. Автоматические обновления включены по умолчанию: новая версия скачивается в фоне и приложение предлагает перезапуститься. Если отключить автоматическую загрузку и оставить только проверку, вверху появляется кнопка «Доступно обновление», а установка запускается по нажатию. Если выключить обе настройки, приложение не обращается к сети для проверки обновлений. Скачанные файлы сверяются с SHA-256 из релиза, а проекты и настройки при обновлении сохраняются.
-
-### Windows
-
-- Настройки лежат в папке `data` рядом с `exe`. Если туда нельзя писать, используется `%APPDATA%\webyou`.
-- Рядом с `php.exe` лежат `vcruntime140.dll`, `vcruntime140_1.dll` и `msvcp140.dll`, поэтому на чистой Windows PHP запускается без отдельной установки.
-- Если PHP всё равно не стартует, в плашке предпросмотра есть кнопка «Установить PHP». Она запускает встроенный `VC_redist.x64.exe` с запросом прав администратора и перезапускает просмотр.
-- Сборка не подписана, поэтому SmartScreen может показать предупреждение. Нажмите «Подробнее», затем «Выполнить в любом случае».
-
-### Linux
-
-Для Linux публикуются AppImage и tar.gz. В них входит полностью статический PHP 8.4.23 с `mbstring`, `fileinfo` и `pdo_sqlite`. Если встроенный PHP не запускается, WebYou пробует системный `php`, а затем встроенный статический сервер для HTML, CSS и JS.
-
-### Разработка
-
-```bash
-npm install
-npm run fetch-php
-npm run dev
-```
-
-Сборка архива: `npm run dist`, для Linux: `npm run dist:linux`. Тесты: `npm test` и `npm run test:e2e`.
-
-### Лицензия
-
-GNU GPL v3 или любая более новая версия (файл `LICENSE`). Исходный код находится в этом репозитории. PHP распространяется отдельно под PHP License 3.01 и в GPL не входит.
